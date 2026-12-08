@@ -8,5 +8,3 @@ edition = "2024"
 license = "MIT"
 repository = "https://github.com/Wolvie1975/media-downloader-app"
 
-[workspace.dependencies]
-ferry-core = { path = "crates/core" }

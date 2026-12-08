@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ferry
+GenericName=File Downloader
+Comment=Copy files from SFTP and FTP servers to this computer (read-only)
+Exec=ferry
+Icon=io.github.wolvie1975.Ferry
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=sftp;ftp;ftps;download;server;
+StartupWMClass=io.github.wolvie1975.Ferry

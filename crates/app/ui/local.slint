@@ -1,0 +1,201 @@
+import { ListView, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Local, DriveCard, LocalRow } from "state.slint";
+import { Ring, FolderIcon, FileIcon } from "widgets.slint";
+
+component CategoryBar inherits Rectangle {
+    in property <DriveCard> d;
+    height: 8px;
+    border-radius: 4px;
+    background: Theme.track;
+    clip: true;
+    property <length> w: self.width;
+    Rectangle { x: 0; width: w * d.video; background: Theme.cat-video; }
+    Rectangle { x: w * d.video; width: w * d.images; background: Theme.cat-images; }
+    Rectangle { x: w * (d.video + d.images); width: w * d.docs; background: Theme.cat-docs; }
+    Rectangle { x: w * (d.video + d.images + d.docs); width: w * d.other; background: Theme.cat-other; }
+}
+
+component DriveCardView inherits Rectangle {
+    in property <DriveCard> d;
+    callback clicked();
+    height: 112px;
+    border-radius: 10px;
+    background: d.selected ? Theme.selected : ta.has-hover ? Theme.panel.brighter(6%) : Theme.panel;
+    border-width: 1px;
+    border-color: d.selected ? Theme.selected-line : Theme.line;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 14px;
+            Ring { used: d.used; arc: d.arc; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text { text: d.label; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
+                Text {
+                    text: d.mount + "  ·  " + d.device;
+                    color: Theme.muted;
+                    font-size: 11px;
+                    font-family: Theme.mono;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    Text { text: d.free; color: Theme.text; font-size: 12px; font-weight: 700; }
+                    Text { text: "free of " + d.total; color: Theme.muted; font-size: 12px; }
+                }
+            }
+        }
+        CategoryBar { d: root.d; opacity: d.scanned ? 1 : 0.5; }
+        Text { text: d.meta; color: Theme.muted; font-size: 11px; overflow: elide; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Legend inherits HorizontalLayout {
+    in property <color> c;
+    in property <string> label;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle { width: 9px; height: 9px; border-radius: 2px; background: root.c; }
+    }
+    Text { text: root.label; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
+}
+
+component LocalRowView inherits Rectangle {
+    in property <LocalRow> r;
+    callback clicked();
+    callback double();
+    height: 30px;
+    background: r.selected ? Theme.row-selected : ta.has-hover ? Theme.panel : transparent;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            width: 20px;
+            if r.is-dir: FolderIcon { width: 16px; height: 13px; }
+            if !r.is-dir: FileIcon { width: 13px; height: 16px; }
+        }
+        Text { text: r.name; color: Theme.text; font-size: 13px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+        Text {
+            width: 90px;
+            text: r.size;
+            color: Theme.muted;
+            font-size: 12px;
+            font-family: Theme.mono;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 110px;
+            text: r.modified;
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double(); }
+    }
+}
+
+export component LocalPane inherits Rectangle {
+    width: 480px;
+    horizontal-stretch: 0;
+    background: Theme.bg;
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Backspace || (e.modifiers.alt && e.text == Key.UpArrow) {
+                Local.up();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            padding-top: 14px;
+            spacing: 10px;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                Text { text: "THIS COMPUTER"; color: Theme.muted; font-size: 13px; font-weight: 600; letter-spacing: 1px; }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: Local.summary; color: Theme.muted; font-size: 13px; }
+            }
+            VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 10px;
+                for row in ceil(Local.drives.length / 2): HorizontalLayout {
+                    spacing: 12px;
+                    DriveCardView {
+                        horizontal-stretch: 1;
+                        d: Local.drives[row * 2];
+                        clicked => { Local.drive-clicked(row * 2); keys.focus(); }
+                    }
+                    if row * 2 + 1 < Local.drives.length: DriveCardView {
+                        horizontal-stretch: 1;
+                        d: Local.drives[row * 2 + 1];
+                        clicked => { Local.drive-clicked(row * 2 + 1); keys.focus(); }
+                    }
+                    if row * 2 + 1 >= Local.drives.length: Rectangle { horizontal-stretch: 1; }
+                }
+            }
+            HorizontalLayout {
+                padding-left: 20px;
+                spacing: 16px;
+                alignment: start;
+                Legend { c: Theme.cat-video; label: "Video"; }
+                Legend { c: Theme.cat-images; label: "Images"; }
+                Legend { c: Theme.cat-docs; label: "Code & docs"; }
+                Legend { c: Theme.cat-other; label: "System & other"; }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                path-edit := LineEdit {
+                    text: Local.path;
+                    font-size: 13px;
+                    edited(t) => { Local.path = t; }
+                    accepted(t) => { Local.path-entered(t); keys.focus(); }
+                }
+            }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 10px;
+                Text { text: "Name"; color: Theme.muted; font-size: 12px; horizontal-stretch: 1; }
+                Text { width: 90px; text: "Size"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+                Text { width: 110px; text: "Modified"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                ListView {
+                    for r[i] in Local.rows: LocalRowView {
+                        r: r;
+                        clicked => { Local.row-clicked(i); keys.focus(); }
+                        double => { Local.row-double(i); }
+                    }
+                }
+                if Local.message != "": Text {
+                    text: Local.message;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,394 @@
+import { ListView, ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Remote, Tile } from "state.slint";
+import { FlatButton, Badge, UsageBar, FolderIcon, FileIcon } from "widgets.slint";
+
+component RootButton inherits Rectangle {
+    in property <string> label;
+    in property <string> free;
+    in property <float> used;
+    in property <bool> has-usage;
+    in property <bool> active;
+    callback clicked();
+    height: 40px;
+    min-width: row.preferred-width;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: active ? Theme.selected-line : Theme.line-strong;
+    background: active ? Theme.selected : ta.has-hover ? Theme.panel.brighter(10%) : transparent;
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 15px;
+            vertical-alignment: center;
+        }
+        if root.has-usage: VerticalLayout {
+            alignment: center;
+            UsageBar {
+                width: 60px;
+                used: root.used;
+            }
+        }
+        if root.has-usage: Text {
+            text: root.free;
+            color: Theme.muted;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component TileView inherits Rectangle {
+    in property <Tile> tile;
+    callback pointer(bool, bool);
+    callback double();
+    height: 116px;
+    border-radius: Theme.radius;
+    background: tile.selected ? Theme.selected : ta.has-hover ? Theme.panel.brighter(6%) : Theme.panel;
+    border-width: tile.selected ? 2px : 1px;
+    border-color: tile.selected ? Theme.selected-line : tile.focused ? Theme.line-strong.brighter(40%) : Theme.line;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        Rectangle {
+            height: 44px;
+            border-radius: 6px;
+            background: tile.is-dir ? Theme.folder-tint : Theme.file-tint;
+            if tile.is-dir: FolderIcon { }
+            if !tile.is-dir: FileIcon { video: tile.is-video; }
+        }
+        Text {
+            text: tile.name;
+            color: Theme.text;
+            font-size: 14px;
+            overflow: elide;
+        }
+        Text {
+            text: tile.meta;
+            color: Theme.muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.pointer(e.modifiers.control, e.modifiers.shift);
+            }
+        }
+        double-clicked => { root.double(); }
+    }
+}
+
+export component RemotePane inherits Rectangle {
+    background: Theme.bg;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if Remote.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) {
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            // Header: site, drive switcher, badges
+            Rectangle {
+                height: 64px;
+                border-width: 0;
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 10px;
+                    alignment: stretch;
+                    Text {
+                        text: Remote.site-name;
+                        color: Theme.muted;
+                        font-size: 13px;
+                        font-weight: 600;
+                        letter-spacing: 1px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        max-width: 200px;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        for r[i] in Remote.roots: RootButton {
+                            label: r.label;
+                            free: r.free;
+                            used: r.used;
+                            has-usage: r.has-usage && Remote.show-usage;
+                            active: r.active;
+                            clicked => { Remote.root-clicked(i); keys.focus(); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Remote.insecure: VerticalLayout {
+                        alignment: center;
+                        Badge { text: "Unencrypted"; fg: Theme.amber; }
+                    }
+                    if Remote.status == 3: VerticalLayout {
+                        alignment: center;
+                        Badge { text: "Read-only"; lock: true; }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+            }
+
+            // Path row: breadcrumb, counts, selection, copy
+            HorizontalLayout {
+                height: 56px;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                for c[i] in Remote.crumbs: HorizontalLayout {
+                    spacing: 8px;
+                    if i > 0: Text {
+                        text: "/";
+                        color: Theme.muted;
+                        font-size: 15px;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: c.label;
+                        color: i == Remote.crumbs.length - 1 ? Theme.text : Theme.muted;
+                        font-weight: i == Remote.crumbs.length - 1 ? 600 : 400;
+                        font-size: 15px;
+                        vertical-alignment: center;
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Remote.crumb-clicked(i); keys.focus(); }
+                        }
+                    }
+                }
+                Text {
+                    text: Remote.folder-info;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    min-width: 0;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    ComboBox {
+                        width: 130px;
+                        model: ["Name", "Newest first", "Oldest first", "Largest first"];
+                        current-index <=> Remote.sort;
+                        selected => { Remote.sort-changed(self.current-index); keys.focus(); }
+                    }
+                }
+                Text {
+                    text: Remote.selection-summary;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    overflow: elide;
+                    min-width: 0;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    copy-btn := FlatButton {
+                        height: 34px;
+                        text: "Copy to This computer  →";
+                        primary: true;
+                        enabled: Remote.can-copy;
+                        font-size: 14px;
+                        clicked => { Remote.copy(); keys.focus(); }
+                    }
+                }
+            }
+
+            // Tile grid (virtualized: one ListView row holds `columns` tiles)
+            Rectangle {
+                vertical-stretch: 1;
+                grid := ListView {
+                    property <int> cols: Remote.columns;
+                    property <int> rows: ceil(Remote.tiles.length / max(1, cols));
+                    for r in rows: HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        padding-bottom: 12px;
+                        spacing: 12px;
+                        for c in grid.cols: Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 0;
+                            height: 116px;
+                            property <int> idx: r * grid.cols + c;
+                            if idx < Remote.tiles.length: TileView {
+                                tile: Remote.tiles[idx];
+                                pointer(ctrl, shift) => {
+                                    keys.focus();
+                                    Remote.tile-pointer(idx, ctrl, shift);
+                                }
+                                double => { Remote.tile-double(idx); }
+                            }
+                            if idx >= Remote.tiles.length: TouchArea {
+                                clicked => { Remote.clear-selection(); keys.focus(); }
+                            }
+                        }
+                    }
+                }
+                // Click on empty space below the tiles clears the selection.
+                if Remote.status == 3 && Remote.tiles.length == 0 && !Remote.loading: Text {
+                    text: "This folder is empty";
+                    color: Theme.muted;
+                    font-size: 14px;
+                }
+                if Remote.loading: Text {
+                    y: 12px;
+                    text: "Loading…";
+                    color: Theme.muted;
+                    font-size: 13px;
+                }
+            }
+            Rectangle {
+                height: 1px;
+            }
+        }
+
+        // States without a listing
+        if Remote.status != 3: Rectangle {
+            background: Remote.status == 4 ? #15181dc0 : Theme.bg;
+            TouchArea { }
+            Rectangle {
+                width: 380px;
+                height: col.preferred-height;
+                background: Theme.panel;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                col := VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+                    Text {
+                        text: Remote.status == 0 ? "Add a server to get started"
+                            : Remote.status == 2 ? "Connecting…"
+                            : Remote.status == 4 ? "Disconnected" : "Not connected";
+                        color: Theme.text;
+                        font-size: 16px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    if Remote.message != "": Text {
+                        text: Remote.message;
+                        color: Theme.muted;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        if Remote.status == 0: FlatButton {
+                            text: "Add site";
+                            primary: true;
+                            clicked => { Remote.add-site(); }
+                        }
+                        if Remote.status == 1 || Remote.status == 4: FlatButton {
+                            text: "Reconnect";
+                            primary: true;
+                            clicked => { Remote.reconnect(); }
+                        }
+                        if Remote.status == 1: FlatButton {
+                            text: "Site Manager";
+                            clicked => { Remote.add-site(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The strip between the panes: dashed guides, the round → button and a vertical label.
+export component ArrowStrip inherits Rectangle {
+    property <bool> ready: Remote.strip-state > 0;
+    width: 44px;
+    background: ready ? Theme.warm : Theme.queue-bg;
+    clip: true;
+    Rectangle { x: 0; width: 1px; background: ready ? Theme.accent : Theme.line; }
+    Rectangle { x: parent.width - 1px; width: 1px; background: ready ? Theme.accent : Theme.line; }
+
+    // Dashed guide (above and below the button)
+    for i in 80: Rectangle {
+        x: (parent.width - 2px) / 2;
+        y: i * 14px;
+        width: 2px;
+        height: 7px;
+        visible: abs(self.y + 3px - btn.y - btn.height / 2) > 50px && abs(self.y - label.y - label.height / 2) > label.height / 2 + 12px;
+        background: root.ready ? Theme.accent : Theme.line-strong;
+    }
+
+    btn := Rectangle {
+        y: parent.height * 0.36;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: root.ready ? (ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : Theme.queue-bg;
+        border-width: root.ready ? 0 : 1.5px;
+        border-color: Theme.line-strong;
+        if Remote.strip-state != 2: Path {
+            width: 16px;
+            height: 16px;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            stroke: root.ready ? Theme.accent-ink : Theme.muted;
+            stroke-width: 2px;
+            fill: transparent;
+            commands: "M 2 8 L 14 8 M 9 3 L 14 8 L 9 13";
+        }
+        if Remote.strip-state == 2: Path {
+            width: 18px;
+            height: 18px;
+            viewbox-width: 18;
+            viewbox-height: 18;
+            stroke: Theme.accent-ink;
+            stroke-width: 2px;
+            fill: transparent;
+            commands: "M 9 2 A 7 7 0 0 1 16 9";
+            transform-rotation: mod(animation-tick() / 1ms, 900) * 0.4deg;
+        }
+        ta := TouchArea {
+            enabled: Remote.can-copy;
+            mouse-cursor: Remote.can-copy ? pointer : default;
+            clicked => { Remote.copy(); }
+        }
+    }
+
+    label := Text {
+        y: btn.y + btn.height + 70px;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        x: (parent.width - self.width) / 2;
+        text: Remote.strip-state == 0 ? "SELECT FILES" : Remote.strip-state == 2 ? Remote.strip-note : "COPY SELECTED";
+        color: root.ready ? Theme.accent : Theme.muted;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 2px;
+        transform-rotation: 90deg;
+    }
+}

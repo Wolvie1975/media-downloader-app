@@ -1,0 +1,285 @@
+import { LineEdit, CheckBox, ComboBox, ScrollView, ListView, AboutSlint } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Dialogs, Sites, RootEdit, PickerDir } from "state.slint";
+import { FlatButton, Modal, Title, Body, Mono, FolderIcon } from "widgets.slint";
+
+export component HostKeyDialog inherits Modal {
+    card-width: 520px;
+    Title { text: Dialogs.title; }
+    Body { text: Dialogs.body; }
+    Mono { text: Dialogs.detail; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        FlatButton { text: "Cancel"; clicked => { Dialogs.cancel(); } }
+        FlatButton { text: "Trust and connect"; primary: true; clicked => { Dialogs.trust(); } }
+    }
+}
+
+export component MessageDialog inherits Modal {
+    card-width: 520px;
+    Title { text: Dialogs.title; color: Dialogs.open == 2 ? Theme.danger : Theme.text; }
+    Body { text: Dialogs.body; }
+    if Dialogs.detail != "": Mono { text: Dialogs.detail; }
+    HorizontalLayout {
+        alignment: end;
+        FlatButton { text: "OK"; primary: true; clicked => { Dialogs.ok(); } }
+    }
+}
+
+export component PasswordDialog inherits Modal {
+    Title { text: Dialogs.title; }
+    Body { text: Dialogs.body; }
+    pw := LineEdit {
+        input-type: password;
+        placeholder-text: "Password";
+        accepted(t) => { Dialogs.password(t, Dialogs.check); }
+    }
+    CheckBox { text: "Save in the keyring"; checked <=> Dialogs.check; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        FlatButton { text: "Cancel"; clicked => { Dialogs.cancel(); } }
+        FlatButton { text: "Connect"; primary: true; clicked => { Dialogs.password(pw.text, Dialogs.check); } }
+    }
+    init => { pw.focus(); }
+}
+
+export component ExistsDialog inherits Modal {
+    card-width: 500px;
+    Title { text: Dialogs.title; }
+    Body { text: Dialogs.body; }
+    CheckBox { text: "Do this for the rest"; checked <=> Dialogs.check; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        FlatButton { text: "Skip"; clicked => { Dialogs.exists-choice(0, Dialogs.check); } }
+        FlatButton { text: "Replace"; danger: true; clicked => { Dialogs.exists-choice(1, Dialogs.check); } }
+        FlatButton { text: "Keep both"; primary: true; clicked => { Dialogs.exists-choice(2, Dialogs.check); } }
+    }
+}
+
+export component AboutDialog inherits Modal {
+    card-width: 420px;
+    Title { text: "Ferry"; }
+    Body { text: "Download-only SFTP / FTPS / FTP client. Ferry never writes to a server."; }
+    AboutSlint { height: 160px; }
+    HorizontalLayout {
+        alignment: end;
+        FlatButton { text: "Close"; primary: true; clicked => { Dialogs.ok(); } }
+    }
+}
+
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 10px;
+    Text {
+        width: 110px;
+        text: root.label;
+        color: Theme.muted;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    @children
+}
+
+component RemotePicker inherits Modal {
+    card-width: 480px;
+    Title { text: "Choose a remote folder"; }
+    HorizontalLayout {
+        spacing: 8px;
+        FlatButton { text: "↑ Up"; clicked => { Sites.picker-up(); } }
+        Mono { text: Sites.picker-path; vertical-alignment: center; horizontal-stretch: 1; }
+    }
+    Rectangle {
+        height: 280px;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: 6px;
+        ListView {
+            for d in Sites.picker-dirs: Rectangle {
+                height: 30px;
+                background: ta.has-hover ? Theme.selected : transparent;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; FolderIcon { width: 16px; height: 13px; } }
+                    Text { text: d.name; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+                }
+                ta := TouchArea { double-clicked => { Sites.picker-open-dir(d.path); } clicked => { Sites.picker-open-dir(d.path); } }
+            }
+        }
+        if Sites.picker-loading: Text { text: "Loading…"; color: Theme.muted; }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        FlatButton { text: "Cancel"; clicked => { Sites.picker-cancel(); } }
+        FlatButton { text: "Use this folder"; primary: true; clicked => { Sites.picker-choose(); } }
+    }
+}
+
+export component SiteManager inherits Rectangle {
+    background: #000000a0;
+    TouchArea { }
+    Rectangle {
+        width: min(parent.width - 40px, 900px);
+        height: min(parent.height - 40px, 680px);
+        background: Theme.panel;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        HorizontalLayout {
+            // Site list
+            Rectangle {
+                width: 220px;
+                background: Theme.queue-bg;
+                border-radius: 10px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 6px;
+                    Text { text: "SITES"; color: Theme.muted; font-size: 12px; font-weight: 600; letter-spacing: 1px; }
+                    for s[i] in Sites.sites: Rectangle {
+                        height: 40px;
+                        border-radius: 6px;
+                        background: Sites.current == i ? Theme.selected : sta.has-hover ? Theme.panel : transparent;
+                        border-width: Sites.current == i ? 1px : 0;
+                        border-color: Theme.selected-line;
+                        VerticalLayout {
+                            padding-left: 10px;
+                            alignment: center;
+                            Text { text: s.name; color: Theme.text; font-size: 13px; overflow: elide; }
+                            Text { text: s.proto; color: Theme.muted; font-size: 11px; }
+                        }
+                        sta := TouchArea { clicked => { Sites.select(i); } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    FlatButton { text: "+ New site"; clicked => { Sites.new-site(); } }
+                    FlatButton { text: "Import from FileZilla…"; clicked => { Sites.import-filezilla(); } }
+                }
+            }
+            // Form
+            VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Title { text: Sites.current < 0 ? "New site" : "Edit site"; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 10px;
+                        padding-right: 12px;
+                        Field { label: "Name"; LineEdit { text <=> Sites.name; placeholder-text: "e.g. Seedbox"; } }
+                        Field {
+                            label: "Protocol";
+                            ComboBox {
+                                model: ["SFTP", "FTPS (explicit TLS)", "FTP (unencrypted)"];
+                                current-index <=> Sites.protocol;
+                                selected => { Sites.protocol-changed(self.current-index); }
+                            }
+                        }
+                        if Sites.protocol == 2: Text {
+                            text: "Plain FTP sends your password and files unencrypted.";
+                            color: Theme.amber;
+                            font-size: 12px;
+                        }
+                        Field {
+                            label: "Host";
+                            LineEdit { text <=> Sites.host; placeholder-text: "e.g. box.example.com (no https://)"; horizontal-stretch: 3; }
+                            Text { text: "Port"; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
+                            LineEdit { text <=> Sites.port; width: 80px; placeholder-text: Sites.protocol == 0 ? "22" : "21"; }
+                        }
+                        Field { label: "User"; LineEdit { text <=> Sites.user; } }
+                        Field {
+                            label: "Login";
+                            ComboBox {
+                                model: Sites.protocol == 0 ? ["Password", "Key file", "SSH agent"] : ["Password"];
+                                current-index <=> Sites.auth;
+                            }
+                        }
+                        if Sites.auth == 0 || Sites.protocol != 0: Field {
+                            label: "Password";
+                            LineEdit {
+                                input-type: password;
+                                text <=> Sites.password;
+                                placeholder-text: Sites.has-saved-password ? "Saved in the keyring (type to change)" : "";
+                            }
+                        }
+                        if Sites.auth == 1 && Sites.protocol == 0: Field {
+                            label: "Key file";
+                            LineEdit { text <=> Sites.key-path; placeholder-text: "~/.ssh/id_ed25519"; }
+                            FlatButton { text: "Browse…"; clicked => { Sites.pick-key(); } }
+                        }
+                        if Sites.auth == 1 && Sites.protocol == 0: Field {
+                            label: "Passphrase";
+                            LineEdit { input-type: password; text <=> Sites.passphrase; placeholder-text: "Leave empty if none"; }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        HorizontalLayout {
+                            Text { text: "Allowed drives"; color: Theme.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            FlatButton { text: "+ Add drive"; clicked => { Sites.add-root(); } }
+                        }
+                        Body { text: "Ferry shows only these folders on the server and refuses any path outside them."; }
+                        if Sites.roots.length == 0: Text {
+                            text: "Ferry will show the whole server.";
+                            color: Theme.amber;
+                            font-size: 12px;
+                        }
+                        for r[i] in Sites.roots: VerticalLayout {
+                            spacing: 2px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                lbl := LineEdit {
+                                    width: 140px;
+                                    text: r.label;
+                                    placeholder-text: "Media 1";
+                                    edited(t) => { Sites.root-edited(i, t, path.text); }
+                                }
+                                path := LineEdit {
+                                    text: r.path;
+                                    placeholder-text: "/mnt/media1";
+                                    edited(t) => { Sites.root-edited(i, lbl.text, t); }
+                                }
+                                FlatButton { text: "Browse…"; clicked => { Sites.browse-root(i); } }
+                                VerticalLayout {
+                                    alignment: center;
+                                    width: 18px;
+                                    Text {
+                                        text: r.status == 1 ? "✓" : r.status == 2 ? "!" : "";
+                                        color: r.status == 1 ? Theme.ok : Theme.amber;
+                                        font-size: 15px;
+                                        font-weight: 700;
+                                    }
+                                }
+                                FlatButton { text: "✕"; clicked => { Sites.remove-root(i); } }
+                            }
+                            if r.note != "": Text {
+                                text: r.note;
+                                color: r.status == 2 ? Theme.amber : Theme.muted;
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        Field {
+                            label: "Download to";
+                            LineEdit { text <=> Sites.download-dir; placeholder-text: "Uses the folder open in This computer"; }
+                            FlatButton { text: "Browse…"; clicked => { Sites.pick-download(); } }
+                        }
+                    }
+                }
+                if Sites.error != "": Text { text: Sites.error; color: Theme.danger; font-size: 12px; wrap: word-wrap; }
+                if Sites.test-message != "": Text { text: Sites.test-message; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    FlatButton { text: Sites.testing ? "Testing…" : "Test connection"; enabled: !Sites.testing; clicked => { Sites.test(); } }
+                    if Sites.current >= 0: FlatButton { text: "Delete"; danger: true; clicked => { Sites.delete(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    FlatButton { text: "Close"; clicked => { Sites.close(); } }
+                    FlatButton { text: "Save"; primary: true; clicked => { Sites.save(); } }
+                }
+            }
+        }
+    }
+    if Sites.picker-open: RemotePicker { }
+}

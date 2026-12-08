@@ -1,0 +1,113 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Shell, Remote, Local, Queue, Log, Dialogs, Sites } from "state.slint";
+import { FlatButton } from "widgets.slint";
+import { RemotePane, ArrowStrip } from "remote.slint";
+import { LocalPane } from "local.slint";
+import { QueuePanel } from "queue.slint";
+import { HostKeyDialog, MessageDialog, PasswordDialog, ExistsDialog, AboutDialog, SiteManager } from "dialogs.slint";
+
+export { Shell, Remote, Local, Queue, Log, Dialogs, Sites }
+
+component TitleBar inherits Rectangle {
+    height: 40px;
+    background: Theme.bar;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 18px; height: 18px; border-radius: 4px; background: Theme.accent; }
+        }
+        Text { text: "Ferry"; color: Theme.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+        if Shell.title-site != "": Text { text: "— " + Shell.title-site; color: Theme.muted; font-size: 14px; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 6px;
+            Text { text: "Connect"; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
+            field := LineEdit {
+                width: 300px;
+                font-size: 12px;
+                placeholder-text: "sftp://user@host:22";
+                text <=> Shell.connect-text;
+                accepted(t) => { Shell.connect(t); }
+            }
+            FlatButton { text: "Go"; primary: true; clicked => { Shell.connect(field.text); } }
+        }
+        if Shell.adhoc: VerticalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            FlatButton { text: "Save as site"; clicked => { Shell.save-adhoc(); } }
+        }
+        // One button: Disconnect while connected (or connecting), Reconnect otherwise.
+        if Shell.title-site != "" && Remote.status != 0: VerticalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            FlatButton {
+                text: Remote.status == 3 || Remote.status == 2 ? "Disconnect" : "Reconnect";
+                clicked => {
+                    if (Remote.status == 3 || Remote.status == 2) {
+                        Remote.disconnect();
+                    } else {
+                        Remote.reconnect();
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            FlatButton { text: "Site Manager"; clicked => { Shell.open-site-manager(); } }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            FlatButton { text: "?"; clicked => { Shell.show-about(); } }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Ferry";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 1024px;
+    min-height: 680px;
+    background: Theme.bg;
+    default-font-family: Theme.sans;
+    default-font-size: 13px;
+    forward-focus: remote;
+
+    out property <length> remote-width: remote.width;
+    changed remote-width => { Remote.columns = max(2, floor(remote-width / 180px)); }
+    init => { Remote.columns = max(2, floor(remote-width / 180px)); }
+
+    VerticalLayout {
+        TitleBar { }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            remote := RemotePane { horizontal-stretch: 1; min-width: 300px; }
+            ArrowStrip { }
+            LocalPane { }
+        }
+        QueuePanel { }
+    }
+
+    if Sites.visible: SiteManager { }
+    if Dialogs.open == 1: HostKeyDialog { }
+    if Dialogs.open == 2 || Dialogs.open == 4: MessageDialog { }
+    if Dialogs.open == 3: PasswordDialog { }
+    if Dialogs.open == 5: ExistsDialog { }
+    if Dialogs.open == 7: AboutDialog { }
+
+    public function focus-remote() { remote.focus(); }
+}

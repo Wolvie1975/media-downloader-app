@@ -11,8 +11,8 @@ This folder holds the packages that `scripts/package.sh` builds:
 Both install the same things: the app `ferry` (in your app launcher as **Ferry**), the test tool
 `ferry-cli`, a desktop entry and an icon.
 
-> **The packages themselves aren't in git.** Run `./scripts/package.sh` from the repository root to
-> build them into this folder, then copy the one you need to the other computer.
+Copy the one you need to the other computer (or clone the repository there). To rebuild them, run
+`./scripts/package.sh` from the repository root.
 
 ## Before you install
 
@@ -91,6 +91,7 @@ sudo apt install --reinstall ./ferry_0.1.0-1_amd64.deb   # Pop!_OS / Ubuntu
 
 1. Raise `version` under `[workspace.package]` in the root `Cargo.toml` (for example `0.1.0` → `0.2.0`).
 2. Run `./scripts/package.sh`. The new packages replace the old ones in this folder.
+3. Commit the `release/` folder (packages and `SHA256SUMS`) with the version bump.
 
 ## Checking what's installed
 

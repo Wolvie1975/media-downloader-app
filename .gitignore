@@ -1,5 +1,1 @@
 /target
-# Built packages: made by scripts/package.sh, not committed.
-/release/*.deb
-/release/*.rpm
-/release/SHA256SUMS

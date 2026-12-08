@@ -919,5 +919,6 @@ For an FTP server (vsftpd): `chroot_local_user=YES`, `local_root=/srv/ferry`, `w
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Built: commits 8–10 landed as one commit (they don't compile apart); FTPS certificates are trust-on-first-use; `Command::Copy` expands folders in the engine; `Event::BatchQueued`/`Skipped`/`CopyFailed` added; FTP drops already-held bytes when `REST` is refused; `arboard` for the log Copy button; release profile strips binaries. Binaries need glibc ≥ 2.43 |
 | 2026-12-08 | Review: build in this repo on `feature/ferry`, edition 2024; defined `LocalConfig`, `HostKeys`, `SessionFactory`, `ReadOutcome`, `Event::Scanning`; workers never prompt; drop `/recovery` and vfat; real server instead of a container; added Commit 11 (error log + reader) and Commit 12 (.deb + .rpm); Slint royalty-free with About attribution |
 | 2026-12-08 | Brief created: Combined layout (remote left, This computer right), download-only at API/protocol/server level, allowed roots per site, local drive cards with category breakdown, select-and-copy (no drag and drop), Slint |

@@ -85,6 +85,20 @@ pub fn eta(secs: u64) -> String {
     }
 }
 
+/// A rough duration in words, for estimates: "under a minute", "about 4 min", "about 1 h 12 min".
+pub fn eta_words(secs: u64) -> String {
+    if secs < 60 {
+        return "under a minute".into();
+    }
+    let mins = secs.div_ceil(60);
+    let (h, m) = (mins / 60, mins % 60);
+    match (h, m) {
+        (0, m) => format!("about {m} min"),
+        (h, 0) => format!("about {h} h"),
+        (h, m) => format!("about {h} h {m} min"),
+    }
+}
+
 pub fn speed(bps: u64) -> String {
     format!("{}/s", size(bps))
 }
@@ -104,6 +118,14 @@ pub fn ring_arc(used: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eta_in_words() {
+        assert_eq!(eta_words(30), "under a minute");
+        assert_eq!(eta_words(250), "about 5 min");
+        assert_eq!(eta_words(3600), "about 1 h");
+        assert_eq!(eta_words(4320), "about 1 h 12 min");
+    }
 
     #[test]
     fn sizes() {

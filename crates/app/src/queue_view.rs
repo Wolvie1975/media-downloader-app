@@ -145,6 +145,9 @@ impl App {
     }
 
     fn retry(&self, id: JobId) {
+        if let Some(j) = self.st().jobs.get_mut(&id) {
+            j.finished = false;
+        }
         if let Some((i, mut row)) = find(&self.m.failed, id) {
             self.m.failed.remove(i);
             row.state = STATE_QUEUED;
@@ -173,6 +176,8 @@ impl App {
                         done: 0,
                         speed: 0,
                         running: false,
+                        size: job.size,
+                        finished: false,
                     },
                 );
                 self.m.queue.push(QueueRow {
@@ -337,6 +342,8 @@ impl App {
         });
         let info = self.st().jobs.get_mut(&id).map(|j| {
             j.running = false;
+            j.finished = true;
+            j.speed = 0;
             j.clone()
         });
         let mut row = row.unwrap_or_else(|| QueueRow {
@@ -424,15 +431,54 @@ impl App {
         q.set_queued_count(self.m.queue.row_count() as i32);
         q.set_done_count(self.m.done.row_count() as i32);
         q.set_failed_count(self.m.failed.row_count() as i32);
-        let speed: u64 = self
-            .state
-            .borrow()
-            .jobs
-            .values()
-            .filter(|j| j.running)
-            .map(|j| j.speed)
-            .sum();
+        let st = self.state.borrow();
+        let speed: u64 = st.jobs.values().filter(|j| j.running).map(|j| j.speed).sum();
+        let left = time_left(
+            st.jobs.values().filter(|j| !j.finished).map(|j| (j.size, j.done)),
+            speed,
+        );
+        drop(st);
         let w = self.workers;
         q.set_status(format!("{w} worker{} · {}", if w == 1 { "" } else { "s" }, format::speed(speed)).into());
+        q.set_eta(
+            match left {
+                Some((bytes, Some(secs))) => {
+                    format!("{} left · done in {}", format::size(bytes), format::eta_words(secs))
+                }
+                Some((bytes, None)) => format!("{} left", format::size(bytes)),
+                None => String::new(),
+            }
+            .into(),
+        );
+    }
+}
+
+/// Bytes still to download across the queue, and the seconds that takes at `speed`.
+/// None when nothing is left or no size is known. Jobs without a known size are left out.
+fn time_left(jobs: impl Iterator<Item = (Option<u64>, u64)>, speed: u64) -> Option<(u64, Option<u64>)> {
+    let mut any = false;
+    let bytes: u64 = jobs
+        .filter_map(|(size, done)| size.map(|s| s.saturating_sub(done)))
+        .inspect(|_| any = true)
+        .sum();
+    if !any || bytes == 0 {
+        return None;
+    }
+    Some((bytes, (speed > 0).then(|| bytes.div_ceil(speed))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::time_left;
+
+    #[test]
+    fn time_left_for_the_queue() {
+        // 10 MB file half done, 20 MB queued, one of unknown size: 25 MB left.
+        let mb = 1_000_000;
+        let jobs = [(Some(10 * mb), 5 * mb), (Some(20 * mb), 0), (None, 3 * mb)];
+        assert_eq!(time_left(jobs.into_iter(), 5 * mb), Some((25 * mb, Some(5))));
+        assert_eq!(time_left(jobs.into_iter(), 0), Some((25 * mb, None))); // not moving yet
+        assert_eq!(time_left(std::iter::empty(), 5 * mb), None);
+        assert_eq!(time_left([(Some(4), 4)].into_iter(), 1), None); // all done
     }
 }

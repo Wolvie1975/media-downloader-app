@@ -41,6 +41,10 @@ pub struct JobInfo {
     pub done: u64,
     pub speed: u64,
     pub running: bool,
+    /// File size, when the server gave one.
+    pub size: Option<u64>,
+    /// Done, failed or cancelled: no longer counts toward the time left.
+    pub finished: bool,
 }
 
 #[derive(Default)]

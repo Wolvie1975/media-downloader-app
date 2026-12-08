@@ -195,6 +195,7 @@ export component QueuePanel inherits Rectangle {
             if Queue.tab == 0 && Queue.queued-count > 0: SmallLink { text: "Cancel all"; clicked => { Queue.cancel-all(); } }
             if Queue.tab == 1 && Queue.done-count > 0: SmallLink { text: "Clear"; clicked => { Queue.clear-done(); } }
             if Queue.tab == 2 && Queue.failed-count > 0: SmallLink { text: "Retry all"; clicked => { Queue.retry-all(); } }
+            if Queue.eta != "": Text { text: Queue.eta; color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
             Text { text: Queue.status; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
         }
         Rectangle { height: 1px; background: Theme.line; }

@@ -925,6 +925,7 @@ For an FTP server (vsftpd): `chroot_local_user=YES`, `local_root=/srv/ferry`, `w
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Queue panel: whole-queue estimate ("12.4 GB left · done in about 5 min"): bytes left on unfinished jobs of known size ÷ current total speed |
 | 2026-12-08 | After first use: Disconnect/Reconnect button; Sort by name, newest, oldest, largest (`SortOrder`, `sort_entries_by`); Host box reduces a pasted URL to the host name |
 | 2026-12-08 | Site Manager: port optional; Import from FileZilla (app button + `ferry-cli import-filezilla`), new crates `roxmltree` (XML) and `base64` (FileZilla's saved passwords) |
 | 2026-12-08 | Built: commits 8–10 landed as one commit (they don't compile apart); FTPS certificates are trust-on-first-use; `Command::Copy` expands folders in the engine; `Event::BatchQueued`/`Skipped`/`CopyFailed` added; FTP drops already-held bytes when `REST` is refused; `arboard` for the log Copy button; release profile strips binaries. Binaries need glibc ≥ 2.43 |

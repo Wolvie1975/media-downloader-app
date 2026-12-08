@@ -168,6 +168,7 @@ fn main() -> anyhow::Result<()> {
     q.set_done_count(41);
     q.set_failed_count(1);
     q.set_status("2 workers · 48.2 MB/s".into());
+    q.set_eta("12.4 GB left · done in about 5 min".into());
     let qr = |id, route: &str, p, sp: &str, eta: &str, st| QueueRow {
         id,
         route: route.into(),

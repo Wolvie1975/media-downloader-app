@@ -82,6 +82,7 @@ export global Queue {
     in property <int> done-count;
     in property <int> failed-count;
     in property <string> status;                // "2 workers · 48.2 MB/s"
+    in property <string> eta;                   // "12.4 GB left · done in about 5 min", or ""
     in property <[QueueRow]> queue;
     in property <[QueueRow]> done;
     in property <[QueueRow]> failed;

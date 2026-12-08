@@ -5,6 +5,7 @@
 pub mod config;
 pub mod drives;
 pub mod error;
+pub mod filezilla;
 mod ftp;
 pub mod guard;
 pub mod hostkeys;

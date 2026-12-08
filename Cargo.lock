@@ -1791,6 +1791,7 @@ name = "ferry-core"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64",
  "directories",
  "fs4",
  "futures",
@@ -1798,6 +1799,7 @@ dependencies = [
  "jiff",
  "keyring",
  "libc",
+ "roxmltree",
  "russh",
  "russh-sftp",
  "rustls",

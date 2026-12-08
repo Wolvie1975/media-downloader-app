@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ferry_core::config::slugify;
+use ferry_core::filezilla;
 use ferry_core::guard::normalize;
 use ferry_core::{AuthMethod, Protocol, RemoteError, Root, Secrets, Session, Site};
 use slint::ComponentHandle;
@@ -70,6 +71,8 @@ pub fn wire(app: &Rc<App>) {
     });
     let a = app.clone();
     s.on_new_site(move || a.new_form());
+    let a = app.clone();
+    s.on_import_filezilla(move || a.import_filezilla());
     let a = app.clone();
     s.on_save(move || a.save_form());
     let a = app.clone();
@@ -576,6 +579,125 @@ impl App {
         if current.as_deref() == Some(&site.id) || status != Status::Connected || was_adhoc_connected {
             self.connect_site(site);
         }
+    }
+
+    /// Import FileZilla's Site Manager: its own file if found, else one the user picks.
+    fn import_filezilla(self: &Rc<Self>) {
+        spawn(
+            async {
+                if let Ok(p) = filezilla::find() {
+                    return Some(p);
+                }
+                rfd::AsyncFileDialog::new()
+                    .set_title("FileZilla site list (sitemanager.xml or an exported .xml)")
+                    .add_filter("FileZilla XML", &["xml"])
+                    .pick_file()
+                    .await
+                    .map(|f| f.path().to_path_buf())
+            },
+            |app, p| {
+                if let Some(p) = p {
+                    app.import_filezilla_from(&p);
+                }
+            },
+        );
+    }
+
+    fn import_filezilla_from(self: &Rc<Self>, path: &std::path::Path) {
+        let import = match filezilla::import_file(path) {
+            Ok(i) => i,
+            Err(e) => {
+                tracing::warn!("FileZilla import failed: {e}");
+                self.message("Import from FileZilla", "Couldn't read that file.", &e.to_string());
+                return;
+            }
+        };
+        let (added, skipped) = filezilla::merge(&mut self.st().config, import, &[ADHOC_ID]);
+        tracing::info!(file = %path.display(), added = added.len(), skipped = skipped.len(), "FileZilla import");
+
+        // Passwords go to the keyring only, never the config file.
+        let passwords: Vec<(String, String)> = added
+            .iter()
+            .filter_map(|s| s.password.as_ref().map(|p| (s.site.id.clone(), p.expose().to_string())))
+            .collect();
+        for (id, pw) in &passwords {
+            self.secrets.remember_password(id, pw);
+        }
+        if !passwords.is_empty() {
+            let secrets = self.secrets.clone();
+            spawn(
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        let mut failed = 0;
+                        for (id, pw) in passwords {
+                            if let Err(e) = secrets.set_password(&id, &pw) {
+                                tracing::warn!(site = %id, "keyring refused an imported password: {e}");
+                                failed += 1;
+                            }
+                        }
+                        failed
+                    })
+                    .await
+                    .unwrap_or(0)
+                },
+                |app, failed| {
+                    if failed > 0 {
+                        app.ui.global::<Sites>().set_error(
+                            format!(
+                                "The keyring refused {failed} imported password(s); you'll be asked when connecting."
+                            )
+                            .into(),
+                        );
+                    }
+                },
+            );
+        }
+
+        if !added.is_empty() {
+            self.save_config();
+            if self.state.borrow().status == Status::NoSites {
+                self.set_status(Status::NotConnected, "");
+            }
+        }
+        self.render_site_list();
+        if let Some(first) = added.first() {
+            let id = first.site.id.clone();
+            self.open_site_manager(Some(id));
+        }
+
+        let mut detail = Vec::new();
+        for s in &added {
+            let mut line = format!("+ {} ({} · {})", s.site.name, s.site.protocol.label(), s.site.host);
+            if let Some(n) = &s.note {
+                line.push_str(&format!(": {n}"));
+            }
+            detail.push(line);
+        }
+        for (name, why) in &skipped {
+            detail.push(format!("– {name}: {why}"));
+        }
+        for line in &detail {
+            tracing::info!("FileZilla import: {line}");
+        }
+        const MAX_LINES: usize = 15;
+        if detail.len() > MAX_LINES {
+            let more = detail.len() - (MAX_LINES - 1);
+            detail.truncate(MAX_LINES - 1);
+            detail.push(format!("… and {more} more (see the log)"));
+        }
+        let body = match (added.len(), skipped.len()) {
+            (0, 0) => "The file has no sites.".to_string(),
+            (0, k) => format!("Nothing new to import ({k} skipped)."),
+            (n, 0) => format!(
+                "Imported {n} site(s) from {}. Each one can browse the whole server until you add allowed folders.",
+                path.display()
+            ),
+            (n, k) => format!(
+                "Imported {n} site(s), skipped {k}, from {}. Each one can browse the whole server until you add allowed folders.",
+                path.display()
+            ),
+        };
+        self.message("Import from FileZilla", &body, &detail.join("\n"));
     }
 
     fn delete_site(self: &Rc<Self>) {

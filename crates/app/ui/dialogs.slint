@@ -155,6 +155,7 @@ export component SiteManager inherits Rectangle {
                     }
                     Rectangle { vertical-stretch: 1; }
                     FlatButton { text: "+ New site"; clicked => { Sites.new-site(); } }
+                    FlatButton { text: "Import from FileZilla…"; clicked => { Sites.import-filezilla(); } }
                 }
             }
             // Form

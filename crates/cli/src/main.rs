@@ -34,6 +34,13 @@ enum Cmd {
     },
     /// Local drives with free and total space.
     Drives,
+    /// Import sites from FileZilla's Site Manager (finds its sitemanager.xml if no file is given).
+    ImportFilezilla {
+        file: Option<PathBuf>,
+        /// Show what would be imported without saving anything.
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 fn main() -> Result<()> {
@@ -50,8 +57,51 @@ fn main() -> Result<()> {
 }
 
 async fn run(cli: Cli) -> Result<()> {
-    let config = Config::load()?;
+    let mut config = Config::load()?;
     match cli.cmd {
+        Cmd::ImportFilezilla { file, dry_run } => {
+            use ferry_core::filezilla;
+            let path = match file {
+                Some(p) => p,
+                None => filezilla::find()?,
+            };
+            let import = filezilla::import_file(&path)?;
+            let (added, skipped) = filezilla::merge(&mut config, import, &["unsaved"]);
+            for s in &added {
+                let pw = if s.password.is_some() { ", with password" } else { "" };
+                println!(
+                    "+ {} [{}] {}://{}@{}:{}{pw}",
+                    s.site.name,
+                    s.site.id,
+                    s.site.protocol.scheme(),
+                    s.site.user,
+                    s.site.host,
+                    s.site.port
+                );
+                if let Some(n) = &s.note {
+                    println!("    note: {n}");
+                }
+            }
+            for (name, why) in &skipped {
+                println!("- {name}: {why}");
+            }
+            if dry_run {
+                println!("Dry run: {} site(s) would be added. Nothing was saved.", added.len());
+            } else if !added.is_empty() {
+                config.save()?;
+                let secrets = Secrets::new();
+                for s in &added {
+                    if let Some(pw) = &s.password
+                        && let Err(e) = secrets.set_password(&s.site.id, pw.expose())
+                    {
+                        eprintln!("warning: keyring refused the password for {}: {e}", s.site.id);
+                    }
+                }
+                println!("Added {} site(s) to {}.", added.len(), Config::path()?.display());
+            } else {
+                println!("Nothing to add.");
+            }
+        }
         Cmd::Sites => {
             if config.sites.is_empty() {
                 println!(

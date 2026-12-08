@@ -692,6 +692,8 @@ Fields: Name, Protocol (SFTP / FTPS / FTP), Host, Port, User, Auth (Password / K
 - **Browse…** next to a root path opens a small remote folder picker (starts at `/` only during setup in this dialog, using an unrestricted `Session` that's discarded afterwards).
 - Saving writes `config.toml` and the keyring. Passwords never touch the config file.
 - Empty Allowed drives shows an amber note: "Ferry will show the whole server."
+- Port is optional: empty means the protocol's standard port (22 for SFTP, 21 for FTPS/FTP), as in FileZilla.
+- **Import from FileZilla…** (`crates/core/src/filezilla.rs`, parsed with `roxmltree`, saved passwords decoded with `base64`) reads `~/.config/filezilla/sitemanager.xml` (or the old `~/.filezilla/` or Flatpak location), or asks for a file (for example a File › Export from another computer). Sites inside folders become "Folder / Name". Mapping: SFTP → SFTP; "FTP over explicit TLS" → FTPS; "FTP, TLS if available" → FTPS with a note; plain FTP → FTP; implicit FTPS and other protocols are skipped with a reason. Login type "Key file" → Key, "Anonymous" → user `anonymous`, everything else → Password. Base64 passwords go to the keyring; passwords locked by FileZilla's master password aren't readable, so Ferry asks when connecting. `LocalDir` becomes the download folder. Sites Ferry already has (same protocol, host, port, user) are skipped. Imported sites have no allowed drives (the whole server) until you add some. Also `ferry-cli import-filezilla [file] [--dry-run]`.
 
 ### 9.2 Connect field
 
@@ -919,6 +921,7 @@ For an FTP server (vsftpd): `chroot_local_user=YES`, `local_root=/srv/ferry`, `w
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | Site Manager: port optional; Import from FileZilla (app button + `ferry-cli import-filezilla`), new crates `roxmltree` (XML) and `base64` (FileZilla's saved passwords) |
 | 2026-12-08 | Built: commits 8–10 landed as one commit (they don't compile apart); FTPS certificates are trust-on-first-use; `Command::Copy` expands folders in the engine; `Event::BatchQueued`/`Skipped`/`CopyFailed` added; FTP drops already-held bytes when `REST` is refused; `arboard` for the log Copy button; release profile strips binaries. Binaries need glibc ≥ 2.43 |
 | 2026-12-08 | Review: build in this repo on `feature/ferry`, edition 2024; defined `LocalConfig`, `HostKeys`, `SessionFactory`, `ReadOutcome`, `Event::Scanning`; workers never prompt; drop `/recovery` and vfat; real server instead of a container; added Commit 11 (error log + reader) and Commit 12 (.deb + .rpm); Slint royalty-free with About attribution |
 | 2026-12-08 | Brief created: Combined layout (remote left, This computer right), download-only at API/protocol/server level, allowed roots per site, local drive cards with category breakdown, select-and-copy (no drag and drop), Slint |

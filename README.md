@@ -16,7 +16,7 @@ sudo apt install libfontconfig1-dev libxkbcommon-dev
 sudo dnf install fontconfig-devel libxkbcommon-devel
 
 cargo run -p ferry                   # the app
-cargo run -p ferry-cli -- --help     # sites, ls, get, drives
+cargo run -p ferry-cli -- --help     # sites, ls, get, drives, import-filezilla
 cargo test --workspace
 ```
 
@@ -30,6 +30,14 @@ cargo install cargo-deb cargo-generate-rpm
 sudo dnf install ./release/ferry-*.rpm   # Fedora
 sudo apt install ./release/ferry_*.deb   # Pop!_OS / Ubuntu
 ```
+
+## Moving from FileZilla
+
+Site Manager › **Import from FileZilla…** reads FileZilla's `sitemanager.xml`
+(or asks for a file, such as a File › Export from another computer). Saved
+passwords go to the keyring. Afterwards, add allowed drives to each site.
+From a terminal: `ferry-cli import-filezilla [file] --dry-run`, then without
+`--dry-run` to save.
 
 ## Where things live
 

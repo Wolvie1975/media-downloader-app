@@ -363,7 +363,7 @@ impl HostKeys {
 }
 ```
 
-`connect` takes an `on_unknown: HostKeyPolicy` (`Ask(callback)` for the browsing session, `RejectUnknown` for transfer workers).
+An unknown key makes `connect` fail with `RemoteError::HostKeyUnknown { host, port, fingerprint, key_openssh }`. The app shows the prompt (§9.3); on **Trust and connect** it calls `HostKeys::trust_openssh` and connects again. Workers never see this: they only connect to hosts the browsing session already trusted.
 
 ### 3.5 `secrets.rs`
 

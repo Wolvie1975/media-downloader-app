@@ -5,7 +5,16 @@
 pub mod config;
 pub mod error;
 pub mod guard;
+pub mod hostkeys;
 pub mod local_names;
+pub mod remote;
+pub mod secrets;
+pub mod session;
+mod sftp;
 
 pub use config::{AuthMethod, Config, OnExists, Protocol, Root, Site, TransferConfig};
-pub use error::{ConfigError, GuardError};
+pub use error::{ConfigError, GuardError, RemoteError};
+pub use hostkeys::{HostKeyDecision, HostKeys};
+pub use remote::{EntryKind, ReadOutcome, RemoteEntry, Usage};
+pub use secrets::{Redacted, Secrets};
+pub use session::Session;

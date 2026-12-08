@@ -1,0 +1,160 @@
+// Data and callbacks shared between Rust and the UI. Rust owns the logic; these are the wires.
+
+export struct Tile { name: string, meta: string, is-dir: bool, is-video: bool, selected: bool, focused: bool }
+export struct RootTab { label: string, free: string, used: float, has-usage: bool, active: bool }
+export struct Crumb { label: string }
+export struct DriveCard {
+    label: string, mount: string, device: string,
+    free: string, total: string, used: float, arc: string,
+    video: float, images: float, docs: float, other: float, scanned: bool,
+    meta: string, selected: bool,
+}
+export struct LocalRow { name: string, size: string, modified: string, is-dir: bool, is-up: bool, selected: bool }
+export struct QueueRow {
+    id: int, route: string, progress: float, speed: string, eta: string,
+    state: int,      // 0 queued, 1 running, 2 done, 3 failed, 4 cancelled, 5 skipped, 6 waiting (exists)
+    error: string, retryable: bool, fresh: bool,
+}
+export struct LogLine { time: string, level: int, target: string, message: string }
+export struct SiteItem { id: string, name: string, proto: string }
+export struct RootEdit { label: string, path: string, status: int, note: string }   // status: 0 untested, 1 ok, 2 problem
+export struct PickerDir { name: string, path: string }
+
+export global Shell {
+    in property <string> title-site;            // "media.lan (SFTP)" or ""
+    in-out property <string> connect-text;
+    in property <bool> adhoc;                   // connected through the field to an unsaved server
+    callback connect(string);
+    callback save-adhoc();
+    callback open-site-manager();
+    callback show-about();
+}
+
+export global Remote {
+    // 0 no sites, 1 not connected, 2 connecting, 3 connected, 4 disconnected
+    in property <int> status;
+    in property <string> message;
+    in property <string> site-name;
+    in property <bool> insecure;
+    in property <bool> show-usage: true;
+    in property <[RootTab]> roots;
+    in property <[Crumb]> crumbs;
+    in property <string> folder-info;
+    in property <bool> loading;
+    in property <[Tile]> tiles;
+    in property <string> selection-summary;
+    in property <bool> can-copy;
+    in property <string> copy-tooltip;
+    // 0 nothing selected, 1 ready, 2 busy (checking space / scanning)
+    in property <int> strip-state;
+    in property <string> strip-note;
+    in-out property <int> columns: 4;
+    callback root-clicked(int);
+    callback crumb-clicked(int);
+    callback tile-pointer(int, bool, bool);     // index, ctrl, shift
+    callback tile-double(int);
+    callback clear-selection();
+    callback key(string, bool, bool, bool) -> bool;   // text, ctrl, shift, alt
+    callback copy();
+    callback add-site();
+    callback reconnect();
+}
+
+export global Local {
+    in property <string> summary;               // "2 drives · 3.4 TB free"
+    in property <[DriveCard]> drives;
+    in-out property <string> path;
+    in property <[LocalRow]> rows;
+    in property <string> message;
+    callback drive-clicked(int);
+    callback row-clicked(int);
+    callback row-double(int);
+    callback path-entered(string);
+    callback up();
+}
+
+export global Queue {
+    in-out property <int> tab;                  // 0 queue, 1 completed, 2 failed, 3 log
+    in property <int> queued-count;
+    in property <int> done-count;
+    in property <int> failed-count;
+    in property <string> status;                // "2 workers · 48.2 MB/s"
+    in property <[QueueRow]> queue;
+    in property <[QueueRow]> done;
+    in property <[QueueRow]> failed;
+    callback cancel(int);
+    callback cancel-all();
+    callback retry(int);
+    callback retry-all();
+    callback show-in-log(int);
+    callback clear-done();
+}
+
+export global Log {
+    in property <[LogLine]> lines;
+    in-out property <int> level: 1;             // show this level and worse: 0 errors, 1 warnings, 2 info, 3 all
+    in-out property <string> search;
+    in property <[string]> days;
+    in-out property <int> day;
+    in property <string> note;
+    callback filter-changed();
+    callback copy();
+    callback open-folder();
+}
+
+export global Dialogs {
+    // 0 none, 1 host key, 2 host key changed, 3 password, 4 message, 5 exists, 7 about
+    in-out property <int> open;
+    in property <string> title;
+    in property <string> body;
+    in property <string> detail;                // fingerprint / monospace detail
+    in-out property <bool> check;               // "Save in keyring" / "Do this for the rest"
+    callback trust();
+    callback cancel();
+    callback ok();
+    callback password(string, bool);
+    callback exists-choice(int, bool);          // 0 skip, 1 replace, 2 keep both; apply to rest
+}
+
+export global Sites {
+    in-out property <bool> visible;
+    in property <[SiteItem]> sites;
+    in-out property <int> current: -1;          // -1 = a new site
+    in-out property <string> name;
+    in-out property <int> protocol;             // 0 SFTP, 1 FTPS, 2 FTP
+    in-out property <string> host;
+    in-out property <string> port: "22";
+    in-out property <string> user;
+    in-out property <int> auth;                 // 0 password, 1 key file, 2 SSH agent
+    in-out property <string> password;
+    in-out property <bool> has-saved-password;
+    in-out property <string> key-path;
+    in-out property <string> passphrase;
+    in property <[RootEdit]> roots;
+    in-out property <string> download-dir;
+    in property <bool> testing;
+    in property <string> test-message;
+    in property <string> error;
+    // Remote folder picker (Browse… next to a root)
+    in property <bool> picker-open;
+    in property <string> picker-path;
+    in property <[PickerDir]> picker-dirs;
+    in property <bool> picker-loading;
+    callback select(int);
+    callback new-site();
+    callback save();
+    callback delete();
+    callback test();
+    callback close();
+    callback protocol-changed(int);
+    callback add-root();
+    callback remove-root(int);
+    callback root-edited(int, string, string);
+    callback browse-root(int);
+    callback picker-open-dir(string);
+    callback picker-up();
+    callback picker-choose();
+    callback picker-cancel();
+    callback pick-key();
+    callback pick-download();
+}

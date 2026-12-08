@@ -1,0 +1,206 @@
+import { ListView, LineEdit, ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Queue, Log, QueueRow, LogLine } from "state.slint";
+import { FlatButton } from "widgets.slint";
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked();
+    height: 30px;
+    min-width: t.preferred-width + 28px;
+    border-radius: 6px;
+    background: active ? Theme.panel.brighter(12%) : ta.has-hover ? Theme.panel : transparent;
+    t := Text {
+        text: root.text;
+        color: root.active ? Theme.text : Theme.muted;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SmallLink inherits Text {
+    callback clicked();
+    color: ta.has-hover ? Theme.text : Theme.muted;
+    font-size: 12px;
+    vertical-alignment: center;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component QueueRowView inherits Rectangle {
+    in property <QueueRow> r;
+    height: r.state == 3 ? 44px : 34px;
+    background: r.fresh ? Theme.warm : transparent;
+    animate background { duration: 600ms; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        Text {
+            width: 90px;
+            text: "DOWNLOAD";
+            color: Theme.info;
+            font-size: 12px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: r.route;
+                color: Theme.text;
+                font-family: Theme.mono;
+                font-size: 12px;
+                overflow: elide;
+            }
+            if r.state == 3: Text {
+                text: r.error;
+                color: Theme.danger;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: 220px;
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.track;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(r.progress, 0, 1);
+                    border-radius: 3px;
+                    background: r.state == 3 ? Theme.danger : r.state == 2 ? Theme.ok : Theme.accent;
+                }
+            }
+        }
+        Text {
+            width: 90px;
+            text: r.speed;
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 60px;
+            text: r.eta;
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            width: 150px;
+            spacing: 10px;
+            alignment: end;
+            if r.state == 0 || r.state == 1 || r.state == 6: SmallLink {
+                text: "Cancel";
+                clicked => { Queue.cancel(r.id); }
+            }
+            if r.state == 3 || r.state == 4: SmallLink {
+                text: "Retry";
+                color: Theme.accent;
+                clicked => { Queue.retry(r.id); }
+            }
+            if r.state == 3: SmallLink {
+                text: "Show in log";
+                clicked => { Queue.show-in-log(r.id); }
+            }
+        }
+    }
+}
+
+component LogView inherits VerticalLayout {
+    spacing: 6px;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 8px;
+        height: 32px;
+        Tab { text: "Errors"; active: Log.level == 0; clicked => { Log.level = 0; Log.filter-changed(); } }
+        Tab { text: "Warnings"; active: Log.level == 1; clicked => { Log.level = 1; Log.filter-changed(); } }
+        Tab { text: "Info"; active: Log.level == 2; clicked => { Log.level = 2; Log.filter-changed(); } }
+        Tab { text: "All"; active: Log.level == 3; clicked => { Log.level = 3; Log.filter-changed(); } }
+        LineEdit {
+            width: 220px;
+            placeholder-text: "Search the log";
+            text: Log.search;
+            edited(t) => { Log.search = t; Log.filter-changed(); }
+        }
+        if Log.days.length > 1: ComboBox {
+            width: 150px;
+            model: Log.days;
+            current-index <=> Log.day;
+            selected => { Log.filter-changed(); }
+        }
+        Text { text: Log.note; color: Theme.muted; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        FlatButton { text: "Copy"; clicked => { Log.copy(); } }
+        FlatButton { text: "Open log folder"; clicked => { Log.open-folder(); } }
+    }
+    ListView {
+        for l in Log.lines: HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 12px;
+            height: 22px;
+            Text { width: 70px; text: l.time; color: Theme.muted; font-family: Theme.mono; font-size: 11px; vertical-alignment: center; }
+            Rectangle {
+                width: 52px;
+                height: 16px;
+                y: 3px;
+                border-radius: 3px;
+                background: l.level == 0 ? Theme.danger : l.level == 1 ? Theme.amber : Theme.track;
+                Text {
+                    text: l.level == 0 ? "ERROR" : l.level == 1 ? "WARN" : l.level == 2 ? "INFO" : "DEBUG";
+                    color: l.level <= 1 ? Theme.accent-ink : Theme.info;
+                    font-size: 10px;
+                    font-weight: 700;
+                }
+            }
+            Text { width: 160px; text: l.target; color: Theme.muted; font-family: Theme.mono; font-size: 11px; overflow: elide; vertical-alignment: center; }
+            Text { text: l.message; color: Theme.text; font-family: Theme.mono; font-size: 11px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+    }
+}
+
+export component QueuePanel inherits Rectangle {
+    height: Queue.tab == 3 ? 260px : 150px;
+    animate height { duration: 150ms; }
+    background: Theme.queue-bg;
+    Rectangle { y: 0; height: 1px; background: Theme.line; }
+    VerticalLayout {
+        padding-top: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 20px;
+            spacing: 8px;
+            height: 34px;
+            Tab { text: "Queue (" + Queue.queued-count + ")"; active: Queue.tab == 0; clicked => { Queue.tab = 0; } }
+            Tab { text: "Completed (" + Queue.done-count + ")"; active: Queue.tab == 1; clicked => { Queue.tab = 1; } }
+            Tab { text: "Failed (" + Queue.failed-count + ")"; active: Queue.tab == 2; clicked => { Queue.tab = 2; } }
+            Tab { text: "Log"; active: Queue.tab == 3; clicked => { Queue.tab = 3; Log.filter-changed(); } }
+            Rectangle { horizontal-stretch: 1; }
+            if Queue.tab == 0 && Queue.queued-count > 0: SmallLink { text: "Cancel all"; clicked => { Queue.cancel-all(); } }
+            if Queue.tab == 1 && Queue.done-count > 0: SmallLink { text: "Clear"; clicked => { Queue.clear-done(); } }
+            if Queue.tab == 2 && Queue.failed-count > 0: SmallLink { text: "Retry all"; clicked => { Queue.retry-all(); } }
+            Text { text: Queue.status; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        if Queue.tab == 0: ListView { for r in Queue.queue: QueueRowView { r: r; } }
+        if Queue.tab == 1: ListView { for r in Queue.done: QueueRowView { r: r; } }
+        if Queue.tab == 2: ListView { for r in Queue.failed: QueueRowView { r: r; } }
+        if Queue.tab == 3: LogView { }
+    }
+}

@@ -7,10 +7,18 @@ repository.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
+directories = "6.0.0"
 ferry-core = { version = "0.1.0", path = "../core" }
-slint = "1.19.1"
+futures = "0.3.34"
+jiff = "1.1.0"
+rfd = "0.18.0"
+slint = { version = "1.19.1", features = ["renderer-software"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros"] }
 tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png"] }

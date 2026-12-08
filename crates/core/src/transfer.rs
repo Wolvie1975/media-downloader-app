@@ -101,6 +101,11 @@ pub enum Event {
     CopyFailed {
         error: String,
     },
+    /// Every job of a batch has been queued (sent after its `Queued` events).
+    BatchQueued {
+        count: usize,
+        bytes: u64,
+    },
 }
 
 /// Opens a fresh Session for a site id. Never prompts the user.
@@ -108,6 +113,28 @@ pub type SessionFactory = Arc<dyn Fn(String) -> BoxFuture<'static, Result<Sessio
 
 /// Free bytes on the filesystem holding a path. Injectable for tests.
 pub type FreeSpaceFn = Arc<dyn Fn(&Path) -> std::io::Result<u64> + Send + Sync>;
+
+/// The usual factory: look the site up in `sites` and connect with saved secrets and trusted
+/// host keys only.
+pub fn session_factory(
+    sites: Arc<std::sync::RwLock<Vec<crate::config::Site>>>,
+    secrets: crate::secrets::Secrets,
+    hostkeys: crate::hostkeys::HostKeys,
+) -> SessionFactory {
+    Arc::new(move |site_id: String| {
+        let site = sites
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .find(|s| s.id == site_id)
+            .cloned();
+        let (secrets, hostkeys) = (secrets.clone(), hostkeys.clone());
+        Box::pin(async move {
+            let site = site.ok_or_else(|| RemoteError::Protocol(format!("unknown site {site_id}")))?;
+            Session::open(site, &secrets, &hostkeys).await
+        })
+    })
+}
 
 pub fn system_free_space() -> FreeSpaceFn {
     Arc::new(|p: &Path| fs4::available_space(p))
@@ -267,7 +294,10 @@ impl Shared {
 
     /// Free-space check for the whole batch, then queue it.
     fn enqueue_batch(&self, jobs: Vec<Job>) {
-        let Some(first) = jobs.first() else { return };
+        let Some(first) = jobs.first() else {
+            self.emit(Event::BatchQueued { count: 0, bytes: 0 });
+            return;
+        };
         let dir = existing_ancestor(&first.local_dir);
         let needed: u64 = jobs
             .iter()
@@ -289,10 +319,12 @@ impl Shared {
             Err(e) => tracing::warn!(dir = %dir.display(), "free space unknown: {e}"),
         }
         tracing::info!(files = jobs.len(), bytes = needed, dir = %first.local_dir.display(), "batch queued");
+        let count = jobs.len();
         for job in jobs {
             self.emit(Event::Queued(job.clone()));
             self.push(job);
         }
+        self.emit(Event::BatchQueued { count, bytes: needed });
     }
 
     async fn copy(self: Arc<Self>, site_id: String, items: Vec<RemoteEntry>, local_dir: PathBuf) {
@@ -775,7 +807,10 @@ mod tests {
                     .await
                     .unwrap()
                     .unwrap();
-                if !matches!(e, Event::Progress { .. } | Event::Scanning { .. } | Event::Started(_)) {
+                if !matches!(
+                    e,
+                    Event::Progress { .. } | Event::Scanning { .. } | Event::Started(_) | Event::BatchQueued { .. }
+                ) {
                     return e;
                 }
             }

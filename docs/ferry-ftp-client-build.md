@@ -466,6 +466,7 @@ pub enum Event {
     Cancelled(JobId),
     NotEnoughSpace { needed: u64, free: u64, dir: PathBuf }, // whole batch refused
     CopyFailed { error: String },             // a Copy couldn't be scanned
+    BatchQueued { count: usize, bytes: u64 }, // after a batch's Queued events
 }
 
 /// Opens a fresh Session for a site id. Used by workers; never prompts the user.

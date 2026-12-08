@@ -1,0 +1,16 @@
+[package]
+name = "ferry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+ferry-core = { version = "0.1.0", path = "../core" }
+slint = "1.19.1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros"] }
+tracing = "0.1.44"
+
+[build-dependencies]
+slint-build = "1.19.1"

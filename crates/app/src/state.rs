@@ -150,6 +150,26 @@ pub fn copy_selection(entries: &[RemoteEntry], sel: &Selection, site_id: &str, l
 }
 
 /// Parse the connect field: `sftp://user@host:port`, `ftps://…`, `ftp://…` (scheme optional: sftp).
+/// What was typed in the Host box, reduced to the host name: a pasted URL such as
+/// `https://user@host.example:2222/path/` gives `host.example` and port 2222.
+pub fn clean_host(text: &str) -> (String, Option<u16>) {
+    let mut t = text.trim();
+    if let Some((_, rest)) = t.split_once("://") {
+        t = rest;
+    }
+    t = t.split('/').next().unwrap_or_default();
+    if let Some((_, rest)) = t.rsplit_once('@') {
+        t = rest;
+    }
+    // host:port (but leave a bare IPv6 address alone)
+    if t.matches(':').count() == 1
+        && let Some((h, p)) = t.split_once(':')
+    {
+        return (h.to_string(), p.parse().ok());
+    }
+    (t.trim_start_matches('[').trim_end_matches(']').to_string(), None)
+}
+
 pub fn parse_connect(text: &str) -> Option<(ferry_core::Protocol, String, String, u16)> {
     use ferry_core::Protocol;
     let t = text.trim();
@@ -185,6 +205,23 @@ mod tests {
             size: (!dir).then_some(size),
             modified: None,
         }
+    }
+
+    #[test]
+    fn host_box_takes_urls() {
+        assert_eq!(
+            clean_host(" psb23747.seedbox.io "),
+            ("psb23747.seedbox.io".into(), None)
+        );
+        assert_eq!(
+            clean_host("https://psb23747.seedbox.io/"),
+            ("psb23747.seedbox.io".into(), None)
+        );
+        assert_eq!(
+            clean_host("sftp://me@nas.lan:2222/media"),
+            ("nas.lan".into(), Some(2222))
+        );
+        assert_eq!(clean_host("fe80::1"), ("fe80::1".into(), None));
     }
 
     #[test]

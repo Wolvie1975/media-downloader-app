@@ -168,7 +168,7 @@ export component SiteManager inherits Rectangle {
                     VerticalLayout {
                         spacing: 10px;
                         padding-right: 12px;
-                        Field { label: "Name"; LineEdit { text <=> Sites.name; placeholder-text: "media.lan"; } }
+                        Field { label: "Name"; LineEdit { text <=> Sites.name; placeholder-text: "e.g. Seedbox"; } }
                         Field {
                             label: "Protocol";
                             ComboBox {
@@ -184,7 +184,7 @@ export component SiteManager inherits Rectangle {
                         }
                         Field {
                             label: "Host";
-                            LineEdit { text <=> Sites.host; placeholder-text: "media.lan"; horizontal-stretch: 3; }
+                            LineEdit { text <=> Sites.host; placeholder-text: "e.g. box.example.com (no https://)"; horizontal-stretch: 3; }
                             Text { text: "Port"; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
                             LineEdit { text <=> Sites.port; width: 80px; placeholder-text: Sites.protocol == 0 ? "22" : "21"; }
                         }

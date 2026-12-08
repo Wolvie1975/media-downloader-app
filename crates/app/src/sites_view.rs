@@ -12,7 +12,7 @@ use slint::ComponentHandle;
 
 use crate::app::{App, Pending, Retry, Status};
 use crate::bridge::spawn;
-use crate::state::parse_connect;
+use crate::state::{clean_host, parse_connect};
 use crate::{Dialogs, PickerDir, RootEdit, SiteItem, Sites};
 
 const ADHOC_ID: &str = "unsaved";
@@ -419,7 +419,7 @@ impl App {
     fn form_site(&self) -> Result<Site, String> {
         let s = self.ui.global::<Sites>();
         let name = s.get_name().trim().to_string();
-        let host = s.get_host().trim().to_string();
+        let (host, port_in_host) = clean_host(&s.get_host());
         let user = s.get_user().trim().to_string();
         if host.is_empty() || user.is_empty() {
             return Err("Host and user are required.".into());
@@ -432,7 +432,7 @@ impl App {
         // The port is optional: empty means the protocol's standard port.
         let port_text = s.get_port().trim().to_string();
         let port: u16 = if port_text.is_empty() {
-            protocol.default_port()
+            port_in_host.unwrap_or(protocol.default_port())
         } else {
             port_text
                 .parse()

@@ -90,7 +90,7 @@ pub fn sort_entries(entries: &mut [RemoteEntry]) {
 pub async fn connect(site: &Site, secrets: &Secrets, hostkeys: &HostKeys) -> Result<Box<dyn RemoteFs>, RemoteError> {
     match site.protocol {
         Protocol::Sftp => Ok(Box::new(crate::sftp::SftpFs::connect(site, secrets, hostkeys).await?)),
-        Protocol::Ftps | Protocol::Ftp => Err(RemoteError::Unsupported("FTP")),
+        Protocol::Ftps | Protocol::Ftp => Ok(Box::new(crate::ftp::FtpFs::connect(site, secrets, hostkeys).await?)),
     }
 }
 

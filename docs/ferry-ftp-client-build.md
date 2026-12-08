@@ -363,7 +363,7 @@ impl HostKeys {
 }
 ```
 
-An unknown key makes `connect` fail with `RemoteError::HostKeyUnknown { host, port, fingerprint, key_openssh }`. The app shows the prompt (§9.3); on **Trust and connect** it calls `HostKeys::trust_openssh` and connects again. Workers never see this: they only connect to hosts the browsing session already trusted.
+An unknown key makes `connect` fail with `RemoteError::HostKeyUnknown { host, port, fingerprint, pin }`. The app shows the prompt (§9.3); on **Trust and connect** it calls `HostKeys::trust_pin` and connects again. Workers never see this: they only connect to hosts the browsing session already trusted.
 
 ### 3.5 `secrets.rs`
 
@@ -404,6 +404,7 @@ and a changed key refuses to connect. Secrets live in the keyring.
 Use `suppaftp` with its tokio + rustls async stream (**Verify** the type and feature names; recent versions call it `AsyncRustlsFtpStream` behind a `tokio-async-rustls` style feature).
 
 - **FTPS:** explicit TLS (`AUTH TLS`) on port 21, then `PBSZ 0` / `PROT P` so the data channel is encrypted too. Implicit FTPS (port 990) is out of scope.
+- **FTPS certificates are trust-on-first-use**, like SSH host keys (home servers are usually self-signed): the SHA-256 of the server certificate is pinned in `~/.config/ferry/known_certs` after you accept it, and a different certificate refuses to connect. TLS signatures are still verified.
 - **Passive mode** always (EPSV, falling back to PASV).
 - `list` → `MLSD` when the server's `FEAT` lists `MLST`; otherwise `LIST` parsed with suppaftp's list parser. Unparseable lines are skipped and logged at `debug`.
 - `stat` → `MLST`, else `SIZE` + `MDTM`.

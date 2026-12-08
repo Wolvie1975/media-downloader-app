@@ -37,11 +37,12 @@ pub enum RemoteError {
     #[error(transparent)]
     Guard(#[from] GuardError),
     #[error("first connection to {host}:{port}; key fingerprint {fingerprint}")]
+    /// `pin` is what `HostKeys::trust_pin` saves: an OpenSSH public key, or an FTPS certificate pin.
     HostKeyUnknown {
         host: String,
         port: u16,
         fingerprint: String,
-        key_openssh: String,
+        pin: String,
     },
     #[error(
         "the host key for {host}:{port} has CHANGED. Saved: {old}. Offered: {new}. \

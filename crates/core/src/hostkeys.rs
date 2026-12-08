@@ -19,6 +19,9 @@ pub struct HostKeys {
     path: PathBuf,
 }
 
+/// Marks a `HostKeyUnknown::pin` that is an FTPS certificate fingerprint.
+pub const CERT_PIN_PREFIX: &str = "x509 ";
+
 pub fn fingerprint(key: &PublicKey) -> String {
     key.fingerprint(HashAlg::Sha256).to_string()
 }
@@ -60,10 +63,66 @@ impl HostKeys {
             .map_err(|e| RemoteError::Local(std::io::Error::other(e.to_string())))
     }
 
-    /// Trust a key carried in `RemoteError::HostKeyUnknown`.
-    pub fn trust_openssh(&self, host: &str, port: u16, key_openssh: &str) -> Result<(), RemoteError> {
-        let key = PublicKey::from_openssh(key_openssh).map_err(|e| RemoteError::Protocol(e.to_string()))?;
+    /// Trust the `pin` carried in `RemoteError::HostKeyUnknown`: an SSH key or an FTPS certificate.
+    pub fn trust_pin(&self, host: &str, port: u16, pin: &str) -> Result<(), RemoteError> {
+        if let Some(fp) = pin.strip_prefix(CERT_PIN_PREFIX) {
+            return self.trust_cert(host, port, fp);
+        }
+        let key = PublicKey::from_openssh(pin).map_err(|e| RemoteError::Protocol(e.to_string()))?;
         self.trust(host, port, &key)
+    }
+
+    /// `known_certs`, next to `known_hosts`: lines of `host:port SHA256:<hex>`.
+    fn certs_path(&self) -> PathBuf {
+        self.path.with_file_name("known_certs")
+    }
+
+    fn cert_lines(&self) -> Vec<(usize, String, String)> {
+        let text = std::fs::read_to_string(self.certs_path()).unwrap_or_default();
+        text.lines()
+            .enumerate()
+            .filter_map(|(i, l)| {
+                let (who, fp) = l.trim().split_once(' ')?;
+                Some((i + 1, who.to_string(), fp.trim().to_string()))
+            })
+            .collect()
+    }
+
+    /// Check an FTPS certificate fingerprint ("SHA256:<hex>").
+    pub fn check_cert(&self, host: &str, port: u16, fp: &str) -> HostKeyDecision {
+        let who = format!("{host}:{port}");
+        let known: Vec<_> = self.cert_lines().into_iter().filter(|(_, w, _)| *w == who).collect();
+        if known.iter().any(|(_, _, f)| f == fp) {
+            return HostKeyDecision::Trusted;
+        }
+        match known.first() {
+            Some((line, _, old)) => HostKeyDecision::Changed {
+                old: old.clone(),
+                new: fp.into(),
+                line: *line,
+            },
+            None => HostKeyDecision::AskUser {
+                fingerprint_sha256: fp.into(),
+            },
+        }
+    }
+
+    pub fn trust_cert(&self, host: &str, port: u16, fp: &str) -> Result<(), RemoteError> {
+        use std::io::Write;
+        let path = self.certs_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(RemoteError::Local)?;
+        }
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(RemoteError::Local)?;
+        writeln!(f, "{host}:{port} {fp}").map_err(RemoteError::Local)
+    }
+
+    pub fn certs_file(&self) -> PathBuf {
+        self.certs_path()
     }
 }
 
@@ -95,7 +154,27 @@ mod tests {
             hk.check("media.lan", 2222, &k1),
             HostKeyDecision::AskUser { .. }
         ));
-        hk.trust_openssh("other", 22, K2).unwrap();
+        hk.trust_pin("other", 22, K2).unwrap();
         assert_eq!(hk.check("other", 22, &k2), HostKeyDecision::Trusted);
+    }
+
+    #[test]
+    fn cert_pins() {
+        let dir = tempfile::tempdir().unwrap();
+        let hk = HostKeys::at(dir.path().join("known_hosts"));
+        assert!(matches!(
+            hk.check_cert("nas", 21, "SHA256:aa"),
+            HostKeyDecision::AskUser { .. }
+        ));
+        hk.trust_pin("nas", 21, &format!("{CERT_PIN_PREFIX}SHA256:aa")).unwrap();
+        assert_eq!(hk.check_cert("nas", 21, "SHA256:aa"), HostKeyDecision::Trusted);
+        assert!(matches!(
+            hk.check_cert("nas", 21, "SHA256:bb"),
+            HostKeyDecision::Changed { line: 1, .. }
+        ));
+        assert!(matches!(
+            hk.check_cert("nas", 2121, "SHA256:aa"),
+            HostKeyDecision::AskUser { .. }
+        ));
     }
 }

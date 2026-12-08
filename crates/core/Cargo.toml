@@ -9,12 +9,18 @@ repository.workspace = true
 async-trait = "0.1.92"
 directories = "6.0.0"
 futures = "0.3.34"
+hex = "0.4.3"
+jiff = "1.1.0"
 keyring = "4.2.0"
 russh = "0.66.1"
 russh-sftp = "4.0.0"
+rustls = { version = "0.23.48", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+suppaftp = { version = "13.1.0", features = ["tokio-rustls-aws-lc-rs"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-lc-rs", "tls12", "logging"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
 toml = "1.2.3"
 tracing = "0.1.44"

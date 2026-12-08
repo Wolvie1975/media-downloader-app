@@ -49,7 +49,7 @@ impl client::Handler for Handler {
                     host: self.host.clone(),
                     port: self.port,
                     fingerprint: fingerprint_sha256,
-                    key_openssh: key.to_openssh().unwrap_or_default(),
+                    pin: key.to_openssh().unwrap_or_default(),
                 });
                 Ok(false)
             }

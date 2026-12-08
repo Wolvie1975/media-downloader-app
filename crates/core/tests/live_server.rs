@@ -10,11 +10,17 @@ fn site() -> Option<(Site, Secrets)> {
         id: "live-test".into(),
         name: host.clone(),
         protocol: Protocol::Sftp,
-        port: std::env::var("FERRY_TEST_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(22),
+        port: std::env::var("FERRY_TEST_PORT")
+            .ok()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(22),
         host,
         user: std::env::var("FERRY_TEST_USER").ok()?,
         auth: AuthMethod::Password,
-        roots: vec![Root { label: "Test".into(), path: root }],
+        roots: vec![Root {
+            label: "Test".into(),
+            path: root,
+        }],
         download_dir: None,
     };
     let secrets = Secrets::memory_only();
@@ -25,8 +31,8 @@ fn site() -> Option<(Site, Secrets)> {
 async fn open(site: &Site, secrets: &Secrets, hk: &HostKeys) -> Session {
     match Session::open(site.clone(), secrets, hk).await {
         Ok(s) => s,
-        Err(RemoteError::HostKeyUnknown { host, port, key_openssh, .. }) => {
-            hk.trust_openssh(&host, port, &key_openssh).unwrap();
+        Err(RemoteError::HostKeyUnknown { host, port, pin, .. }) => {
+            hk.trust_pin(&host, port, &pin).unwrap();
             Session::open(site.clone(), secrets, hk).await.unwrap()
         }
         Err(e) => panic!("{e}"),

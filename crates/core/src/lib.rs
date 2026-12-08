@@ -4,6 +4,7 @@
 
 pub mod config;
 pub mod error;
+mod ftp;
 pub mod guard;
 pub mod hostkeys;
 pub mod local_names;

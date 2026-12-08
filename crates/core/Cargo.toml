@@ -8,6 +8,7 @@ repository.workspace = true
 [dependencies]
 async-trait = "0.1.92"
 directories = "6.0.0"
+fs4 = "1.1.1"
 futures = "0.3.34"
 hex = "0.4.3"
 jiff = "1.1.0"

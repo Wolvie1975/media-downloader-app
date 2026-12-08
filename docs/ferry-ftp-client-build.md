@@ -408,7 +408,7 @@ Use `suppaftp` with its tokio + rustls async stream (**Verify** the type and fea
 - **Passive mode** always (EPSV, falling back to PASV).
 - `list` → `MLSD` when the server's `FEAT` lists `MLST`; otherwise `LIST` parsed with suppaftp's list parser. Unparseable lines are skipped and logged at `debug`.
 - `stat` → `MLST`, else `SIZE` + `MDTM`.
-- `read_to` → `TYPE I`, then `REST <offset>` if `offset > 0`, then `RETR`. If the server rejects `REST`, start from 0 and tell the engine (it truncates the `.part`).
+- `read_to` → `TYPE I`, then `REST <offset>` if `offset > 0`, then `RETR`. If the server rejects `REST`, `RETR` from 0 and **drop the first `offset` bytes** of the stream, so the sink still receives bytes from `offset` on (same network cost as restarting, and the engine needs no special case). `ReadOutcome::started_at` reports 0 so the log can say so.
 - `canonicalize` → `Ok(None)`. `usage` → `Ok(None)`; the UI hides the remote usage bar for FTP sites.
 - **Never send** `STOR`, `APPE`, `DELE`, `MKD`, `RMD`, `RNFR`, `RNTO` or `SITE`. Add a unit test that greps this file's source (`include_str!`) for those commands and fails if it finds any.
 - Plain FTP: the same code without TLS. `Protocol::Ftp` sites get an `insecure: true` flag on their status so the UI can show **Unencrypted**.
@@ -440,9 +440,13 @@ pub struct Job {
     pub local_dir: PathBuf,     // destination folder on this computer
     pub size: Option<u64>,
     pub modified: Option<SystemTime>,
+    pub on_exists: Option<OnExists>, // set by ResolveExists; None = config
 }
 
 pub enum Command {
+    /// Copy remote files and folders into `local_dir`; folders are expanded in the engine (§5.3)
+    /// so the UI's browsing session is never blocked.
+    Copy { site_id: String, items: Vec<RemoteEntry>, local_dir: PathBuf },
     Enqueue(Vec<Job>),
     Cancel(JobId),
     CancelAll,
@@ -451,33 +455,35 @@ pub enum Command {
 }
 
 pub enum Event {
-    Queued(JobId),
+    Scanning { files: usize, path: String },
+    Queued(Job),                              // the whole job, so the UI can draw its row
     Started(JobId),
     Progress { id: JobId, done: u64, total: Option<u64>, bytes_per_sec: u64 },
-    Exists { id: JobId, local: PathBuf },   // only when on_exists = Ask
+    Exists { id: JobId, local: PathBuf },     // only when on_exists = Ask
+    Skipped { id: JobId, local: PathBuf },    // on_exists = Skip
     Done { id: JobId, local: PathBuf },
     Failed { id: JobId, error: String, retryable: bool },
     Cancelled(JobId),
     NotEnoughSpace { needed: u64, free: u64, dir: PathBuf }, // whole batch refused
-    Scanning { files: usize, path: String },                 // folder expansion progress
+    CopyFailed { error: String },             // a Copy couldn't be scanned
 }
 
-/// Opens a fresh Session for a site id. Used by workers; never prompts the user:
-/// unknown host keys and missing secrets are errors (the browsing session has already
-/// trusted the key and stored the secret).
+/// Opens a fresh Session for a site id. Used by workers; never prompts the user.
 pub type SessionFactory =
-    Arc<dyn Fn(String) -> futures::future::BoxFuture<'static, Result<Session, RemoteError>> + Send + Sync>;
+    Arc<dyn Fn(String) -> BoxFuture<'static, Result<Session, RemoteError>> + Send + Sync>;
 
 pub fn spawn_engine(cfg: TransferConfig, sessions: SessionFactory)
     -> (mpsc::UnboundedSender<Command>, mpsc::UnboundedReceiver<Event>);
+/// Same, with injectable free space for tests.
+pub fn spawn_engine_with(cfg: TransferConfig, sessions: SessionFactory, free_space: FreeSpaceFn) -> …;
 ```
 
 ### 5.2 Rules
 
 - **Workers:** `cfg.workers` tasks. **Each worker opens its own `Session`** (FTP allows one transfer per control connection; SFTP gets parallel channels). The browsing session in the UI is separate.
 - **Free space first:** before queueing a batch, sum the known sizes and compare with the free space of `local_dir`'s filesystem (`fs4::available_space` or `nix::sys::statvfs`). Not enough → `NotEnoughSpace`, nothing queued.
-- **`.part` files:** download to `<name>.part` in `local_dir`. On success: `fsync`, set mtime if `keep_mtime` (`filetime` crate), then rename to the final name. On cancel: keep the `.part` so a retry resumes.
-- **Resume:** if `<name>.part` exists and is smaller than the remote size, start at its length. If `read_to` reports `started_at == 0` for a non-zero offset, truncate the `.part` first and log a warning.
+- **`.part` files:** download to `<name>.part` in `local_dir`. On success: `fsync`, set mtime if `keep_mtime` (`std::fs::File::set_times`; `filetime`'s setter is deprecated), then rename to the final name. On cancel: keep the `.part` so a retry resumes.
+- **Resume:** if `<name>.part` exists and is smaller than the remote size, start at its length. If `read_to` reports `started_at == 0` for a non-zero offset, log a warning (the bytes were skipped in the stream; the `.part` is still correct).
 - **Already exists:** follow `on_exists`. `Rename` → `Name (1).ext`, `Name (2).ext`, …
 - **Retry:** one automatic retry after 3 s for network errors (`retryable: true`), then `Failed`. Guard and permission errors aren't retried.
 - **Speed:** a 3-second moving average. Progress events at most 10 per second per job.

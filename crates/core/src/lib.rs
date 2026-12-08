@@ -12,6 +12,7 @@ pub mod remote;
 pub mod secrets;
 pub mod session;
 mod sftp;
+pub mod transfer;
 
 pub use config::{AuthMethod, Config, OnExists, Protocol, Root, Site, TransferConfig};
 pub use error::{ConfigError, GuardError, RemoteError};

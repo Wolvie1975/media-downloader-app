@@ -40,7 +40,9 @@ pub struct Usage {
     pub free: u64,
 }
 
-/// What `read_to` actually did. `started_at` is 0 if the server could not resume.
+/// What `read_to` did. `started_at` is where the server started sending: 0 if it could not resume,
+/// in which case the bytes before `offset` were read and dropped, so the sink still only gets
+/// bytes from `offset` on. `bytes` is what was written to the sink.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadOutcome {
     pub started_at: u64,

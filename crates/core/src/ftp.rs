@@ -335,7 +335,7 @@ impl RemoteFs for FtpFs {
             {
                 Ok(_) => started_at = offset,
                 Err(FtpError::UnexpectedResponse(r)) => {
-                    tracing::warn!(%path, offset, status = r.status as u32, "server refused REST; restarting from 0");
+                    tracing::warn!(%path, offset, status = r.status as u32, "server refused REST; reading from 0 and skipping what we have");
                 }
                 Err(e) => return Err(map_ftp(path, e)),
             }
@@ -350,7 +350,9 @@ impl RemoteFs for FtpFs {
             .map_err(|e| map_ftp(path, e))?;
 
         let mut buf = vec![0u8; CHUNK];
-        let mut done = started_at;
+        // If REST was refused the stream starts at 0: drop the bytes the .part already holds.
+        let mut skip = offset - started_at;
+        let mut done = offset;
         let mut last = Instant::now();
         loop {
             let n = tokio::select! {
@@ -363,8 +365,13 @@ impl RemoteFs for FtpFs {
             if n == 0 {
                 break;
             }
-            sink.write_all(&buf[..n]).await.map_err(RemoteError::Local)?;
-            done += n as u64;
+            let from = (skip.min(n as u64)) as usize;
+            skip -= from as u64;
+            if from == n {
+                continue;
+            }
+            sink.write_all(&buf[from..n]).await.map_err(RemoteError::Local)?;
+            done += (n - from) as u64;
             if last.elapsed() >= PROGRESS_EVERY {
                 progress(done);
                 last = Instant::now();
@@ -374,7 +381,7 @@ impl RemoteFs for FtpFs {
         progress(done);
         Ok(ReadOutcome {
             started_at,
-            bytes: done - started_at,
+            bytes: done - offset,
         })
     }
 

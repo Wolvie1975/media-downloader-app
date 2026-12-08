@@ -10,7 +10,7 @@ repository.workspace = true
 anyhow = "1.0.105"
 arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 directories = "6.0.0"
-ferry-core = { version = "0.1.0", path = "../core" }
+ferry-core = { path = "../core" }
 futures = "0.3.34"
 jiff = "1.1.0"
 rfd = "0.18.0"

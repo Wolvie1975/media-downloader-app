@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 cargo build --release -p ferry -p ferry-cli
+# Clear earlier builds so only this version is collected.
+rm -f target/debian/ferry_*.deb target/generate-rpm/ferry-*.rpm
 cargo deb -p ferry --no-build
 cargo generate-rpm -p crates/app
 

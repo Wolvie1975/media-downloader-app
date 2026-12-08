@@ -77,6 +77,8 @@ fn main() -> anyhow::Result<()> {
         adhoc: false,
         status: Status::NoSites,
         auto_reconnected: false,
+        user_disconnected: false,
+        connect_gen: 0,
         root: 0,
         cwd: String::new(),
         entries: Vec::new(),

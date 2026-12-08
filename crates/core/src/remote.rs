@@ -78,11 +78,34 @@ pub trait RemoteFs: Send {
 
 /// Folders first, then by name, case-insensitive.
 pub fn sort_entries(entries: &mut [RemoteEntry]) {
-    entries.sort_by(|a, b| {
-        b.is_dir()
-            .cmp(&a.is_dir())
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    sort_entries_by(entries, crate::config::SortOrder::Name);
+}
+
+/// Order a listing. Entries without a date go last in both date orders.
+pub fn sort_entries_by(entries: &mut [RemoteEntry], order: crate::config::SortOrder) {
+    use crate::config::SortOrder;
+    use std::cmp::Ordering;
+    let by_name = |a: &RemoteEntry, b: &RemoteEntry| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
             .then_with(|| a.name.cmp(&b.name))
+    };
+    let dirs_first = |a: &RemoteEntry, b: &RemoteEntry| b.is_dir().cmp(&a.is_dir());
+    let dated = |a: Option<SystemTime>, b: Option<SystemTime>, newest: bool| match (a, b) {
+        (Some(x), Some(y)) if newest => y.cmp(&x),
+        (Some(x), Some(y)) => x.cmp(&y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    };
+    entries.sort_by(|a, b| match order {
+        SortOrder::Name => dirs_first(a, b).then_with(|| by_name(a, b)),
+        SortOrder::Newest => dated(a.modified, b.modified, true).then_with(|| by_name(a, b)),
+        SortOrder::Oldest => dated(a.modified, b.modified, false).then_with(|| by_name(a, b)),
+        SortOrder::Largest => dirs_first(a, b)
+            .then_with(|| b.size.unwrap_or(0).cmp(&a.size.unwrap_or(0)))
+            .then_with(|| by_name(a, b)),
     });
 }
 
@@ -121,5 +144,38 @@ mod tests {
         sort_entries(&mut v);
         let names: Vec<_> = v.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["alpha", "Zeta", "A.mkv", "b.mkv"]);
+    }
+
+    #[test]
+    fn sort_by_date_and_size() {
+        use crate::config::SortOrder;
+        let t = |secs| Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+        let mut v = vec![
+            RemoteEntry {
+                modified: t(100),
+                size: Some(5),
+                ..e("old.mkv", EntryKind::File)
+            },
+            RemoteEntry {
+                modified: t(300),
+                ..e("New Show", EntryKind::Dir)
+            },
+            RemoteEntry {
+                modified: t(200),
+                size: Some(9),
+                ..e("mid.mkv", EntryKind::File)
+            },
+            e("undated.mkv", EntryKind::File),
+        ];
+        let names = |v: &[RemoteEntry]| v.iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+
+        sort_entries_by(&mut v, SortOrder::Newest);
+        assert_eq!(names(&v), ["New Show", "mid.mkv", "old.mkv", "undated.mkv"]);
+        sort_entries_by(&mut v, SortOrder::Oldest);
+        assert_eq!(names(&v), ["old.mkv", "mid.mkv", "New Show", "undated.mkv"]);
+        sort_entries_by(&mut v, SortOrder::Largest);
+        assert_eq!(names(&v), ["New Show", "mid.mkv", "old.mkv", "undated.mkv"]);
+        sort_entries_by(&mut v, SortOrder::Name);
+        assert_eq!(names(&v), ["New Show", "mid.mkv", "old.mkv", "undated.mkv"]);
     }
 }

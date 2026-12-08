@@ -707,6 +707,10 @@ Unknown SFTP host → modal: "First time connecting to **media.lan**. Key finger
 
 The title bar shows the site and protocol; on disconnect, the remote pane greys out with **Reconnect**. Reconnect automatically once after a dropped connection.
 
+A **Disconnect / Reconnect** button sits in the title bar next to Site Manager: Disconnect while connected (or connecting, which cancels it), Reconnect otherwise. Disconnecting closes the browsing session only; queued downloads have their own sessions and carry on. After a Disconnect, Ferry doesn't reconnect on its own.
+
+**Sort** (folder row, next to the item count): Name (folders first), Newest first, Oldest first (folders and files mixed, so a new download folder is at the top), Largest first (folders first). Entries without a date go last. The choice is kept in `config.toml` as `remote_sort`. Folder tiles show their date.
+
 ### Commit message
 
 ```
@@ -921,6 +925,7 @@ For an FTP server (vsftpd): `chroot_local_user=YES`, `local_root=/srv/ferry`, `w
 
 | Date | Change |
 |---|---|
+| 2026-12-08 | After first use: Disconnect/Reconnect button; Sort by name, newest, oldest, largest (`SortOrder`, `sort_entries_by`); Host box reduces a pasted URL to the host name |
 | 2026-12-08 | Site Manager: port optional; Import from FileZilla (app button + `ferry-cli import-filezilla`), new crates `roxmltree` (XML) and `base64` (FileZilla's saved passwords) |
 | 2026-12-08 | Built: commits 8–10 landed as one commit (they don't compile apart); FTPS certificates are trust-on-first-use; `Command::Copy` expands folders in the engine; `Event::BatchQueued`/`Skipped`/`CopyFailed` added; FTP drops already-held bytes when `REST` is refused; `arboard` for the log Copy button; release profile strips binaries. Binaries need glibc ≥ 2.43 |
 | 2026-12-08 | Review: build in this repo on `feature/ferry`, edition 2024; defined `LocalConfig`, `HostKeys`, `SessionFactory`, `ReadOutcome`, `Event::Scanning`; workers never prompt; drop `/recovery` and vfat; real server instead of a container; added Commit 11 (error log + reader) and Commit 12 (.deb + .rpm); Slint royalty-free with About attribution |

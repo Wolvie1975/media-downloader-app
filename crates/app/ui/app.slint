@@ -45,6 +45,22 @@ component TitleBar inherits Rectangle {
             padding-bottom: 4px;
             FlatButton { text: "Save as site"; clicked => { Shell.save-adhoc(); } }
         }
+        // One button: Disconnect while connected (or connecting), Reconnect otherwise.
+        if Shell.title-site != "" && Remote.status != 0: VerticalLayout {
+            horizontal-stretch: 0;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            FlatButton {
+                text: Remote.status == 3 || Remote.status == 2 ? "Disconnect" : "Reconnect";
+                clicked => {
+                    if (Remote.status == 3 || Remote.status == 2) {
+                        Remote.disconnect();
+                    } else {
+                        Remote.reconnect();
+                    }
+                }
+            }
+        }
         VerticalLayout {
             horizontal-stretch: 0;
             padding-top: 4px;

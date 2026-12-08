@@ -58,6 +58,9 @@ export global Remote {
     callback copy();
     callback add-site();
     callback reconnect();
+    callback disconnect();
+    in-out property <int> sort;                 // 0 name, 1 newest, 2 oldest, 3 largest
+    callback sort-changed(int);
 }
 
 export global Local {

@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ListView, ComboBox } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Remote, Tile } from "state.slint";
 import { FlatButton, Badge, UsageBar, FolderIcon, FileIcon } from "widgets.slint";
@@ -188,6 +188,16 @@ export component RemotePane inherits Rectangle {
                     overflow: elide;
                     min-width: 0;
                     horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    ComboBox {
+                        width: 130px;
+                        model: ["Name", "Newest first", "Oldest first", "Largest first"];
+                        current-index <=> Remote.sort;
+                        selected => { Remote.sort-changed(self.current-index); keys.focus(); }
+                    }
                 }
                 Text {
                     text: Remote.selection-summary;

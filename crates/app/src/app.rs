@@ -82,6 +82,10 @@ pub struct AppState {
     pub adhoc: bool,
     pub status: Status,
     pub auto_reconnected: bool,
+    /// The user pressed Disconnect: don't reconnect on our own.
+    pub user_disconnected: bool,
+    /// Bumped by each connect and by Disconnect, so a stale connect result is ignored.
+    pub connect_gen: u64,
     /// Index into the site's roots (0 when the site has none).
     pub root: usize,
     pub cwd: String,

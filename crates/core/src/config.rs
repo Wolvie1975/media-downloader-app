@@ -13,6 +13,8 @@ pub struct Config {
     pub local: LocalConfig,
     /// Last local folder shown in "This computer".
     pub last_local_dir: Option<PathBuf>,
+    /// How server folders are ordered.
+    pub remote_sort: SortOrder,
     pub sites: Vec<Site>, // TOML arrays of tables stay last
 }
 
@@ -47,6 +49,27 @@ impl TransferConfig {
 pub struct LocalConfig {
     /// Mount points to show as drive cards. Empty = all real drives.
     pub drives: Vec<PathBuf>,
+}
+
+/// Order of a folder listing. Name and Largest keep folders first; the date orders mix
+/// folders and files, so a new download folder is at the top too.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SortOrder {
+    #[default]
+    Name,
+    Newest,
+    Oldest,
+    Largest,
+}
+
+impl SortOrder {
+    pub const ALL: [SortOrder; 4] = [
+        SortOrder::Name,
+        SortOrder::Newest,
+        SortOrder::Oldest,
+        SortOrder::Largest,
+    ];
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]

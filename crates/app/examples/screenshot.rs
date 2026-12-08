@@ -58,8 +58,15 @@ fn main() -> anyhow::Result<()> {
     shell.set_connect_text("sftp://jcarpio@media.lan:22".into());
 
     let r = ui.global::<Remote>();
-    r.set_status(if scene == "empty" { 0 } else { 3 });
+    r.set_status(match scene.as_str() {
+        "empty" => 0,
+        "disconnected" => 4,
+        _ => 3,
+    });
     r.set_message("Ferry copies files from a server to this computer. It never changes the server.".into());
+    if scene == "disconnected" {
+        r.set_message("You disconnected. Downloads in the queue carry on.".into());
+    }
     r.set_site_name("MEDIA.LAN".into());
     r.set_roots(m(vec![
         RootTab {

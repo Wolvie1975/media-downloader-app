@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use ferry_core::guard::{parent_within, root_of};
-use ferry_core::{RemoteError, Root, Session, Site};
+use ferry_core::remote::sort_entries_by;
+use ferry_core::{RemoteError, Root, Session, Site, SortOrder};
 use slint::{ComponentHandle, Model};
 
 use crate::app::{App, Pending, Retry, Status};
@@ -75,6 +76,12 @@ pub fn wire(app: &Rc<App>) {
             a.connect_site(s);
         }
     });
+    let a = app.clone();
+    r.on_disconnect(move || a.disconnect());
+    let sort = app.state.borrow().config.remote_sort;
+    r.set_sort(SortOrder::ALL.iter().position(|o| *o == sort).unwrap_or(0) as i32);
+    let a = app.clone();
+    r.on_sort_changed(move |i| a.set_sort(SortOrder::ALL.get(i as usize).copied().unwrap_or_default()));
 }
 
 impl App {
@@ -89,9 +96,57 @@ impl App {
         }
     }
 
+    /// Close the browsing session. Downloads in the queue have their own sessions and carry on.
+    pub fn disconnect(self: &Rc<Self>) {
+        let name = {
+            let mut st = self.st();
+            st.connect_gen += 1; // a connect still in progress is dropped
+            st.list_gen += 1; // and so is a listing
+            st.user_disconnected = true;
+            st.sel.clear();
+            st.site.as_ref().map(|s| s.id.clone()).unwrap_or_default()
+        };
+        tracing::info!(site = %name, "disconnected by the user");
+        self.ui.global::<Remote>().set_loading(false);
+        self.set_status(
+            Status::Disconnected,
+            "You disconnected. Downloads in the queue carry on.",
+        );
+        let browse = self.browse.clone();
+        spawn(
+            async move {
+                if let Some(mut s) = browse.lock().await.take() {
+                    s.close().await;
+                }
+            },
+            |_, _| {},
+        );
+    }
+
+    /// Change the folder order, keep it for next time, and redraw.
+    fn set_sort(self: &Rc<Self>, order: SortOrder) {
+        {
+            let mut st = self.st();
+            if st.config.remote_sort == order {
+                return;
+            }
+            st.config.remote_sort = order;
+            sort_entries_by(&mut st.entries, order);
+            st.sel.clear();
+        }
+        self.save_config();
+        self.render_listing();
+    }
+
     /// Connect the browsing session to `site`. Unknown host keys and missing passwords ask the user.
     pub fn connect_site(self: &Rc<Self>, site: Site) {
         tracing::info!(site = %site.id, host = %site.host, "connecting");
+        let generation = {
+            let mut st = self.st();
+            st.connect_gen += 1;
+            st.user_disconnected = false;
+            st.connect_gen
+        };
         {
             let mut st = self.st();
             if st.site.as_ref().map(|s| &s.id) != Some(&site.id) {
@@ -132,6 +187,7 @@ impl App {
                 Ok::<_, RemoteError>(())
             },
             move |app, result| match result {
+                _ if app.state.borrow().connect_gen != generation => {} // disconnected meanwhile
                 Ok(()) => {
                     app.set_status(Status::Connected, "");
                     let (root, dir) = {
@@ -344,6 +400,8 @@ impl App {
                             let mut st = app.st();
                             st.cwd = dir.clone();
                             st.entries = entries;
+                            let order = st.config.remote_sort;
+                            sort_entries_by(&mut st.entries, order);
                             st.sel = Default::default();
                             st.auto_reconnected = false;
                             if let Some(site) = st.site.clone() {
@@ -373,6 +431,9 @@ impl App {
 
     /// Grey out, and reconnect once automatically.
     pub fn connection_lost(self: &Rc<Self>, e: RemoteError) {
+        if self.state.borrow().user_disconnected {
+            return;
+        }
         tracing::warn!("connection lost: {e}");
         let again = !self.state.borrow().auto_reconnected;
         self.set_status(Status::Disconnected, &e.to_string());
@@ -399,7 +460,11 @@ impl App {
                 Tile {
                     name: e.name.clone().into(),
                     meta: if e.is_dir() {
-                        "Folder".into()
+                        // The date helps when sorting by newest; the name order hides nothing.
+                        match format::date(e.modified) {
+                            d if d.is_empty() => "Folder".into(),
+                            d => format!("Folder · {d}").into(),
+                        }
                     } else {
                         let d = format::date(e.modified);
                         let s = e.size.map(format::size).unwrap_or_default();

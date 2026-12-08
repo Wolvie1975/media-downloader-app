@@ -17,7 +17,7 @@ pub mod session;
 mod sftp;
 pub mod transfer;
 
-pub use config::{AuthMethod, Config, OnExists, Protocol, Root, Site, TransferConfig};
+pub use config::{AuthMethod, Config, OnExists, Protocol, Root, Site, SortOrder, TransferConfig};
 pub use error::{ConfigError, GuardError, RemoteError};
 pub use hostkeys::{HostKeyDecision, HostKeys};
 pub use remote::{EntryKind, ReadOutcome, RemoteEntry, Usage};

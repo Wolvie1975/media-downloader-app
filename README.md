@@ -22,11 +22,13 @@ cargo test --workspace
 
 ## Packages
 
+See [release/INSTALL.md](release/INSTALL.md) for install, upgrade and uninstall steps.
+
 ```bash
 cargo install cargo-deb cargo-generate-rpm
 ./scripts/package.sh
-sudo dnf install ./target/generate-rpm/ferry-*.rpm   # Fedora
-sudo apt install ./target/debian/ferry_*.deb         # Pop!_OS / Ubuntu
+sudo dnf install ./release/ferry-*.rpm   # Fedora
+sudo apt install ./release/ferry_*.deb   # Pop!_OS / Ubuntu
 ```
 
 ## Where things live

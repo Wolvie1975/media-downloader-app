@@ -185,7 +185,7 @@ export component SiteManager inherits Rectangle {
                             label: "Host";
                             LineEdit { text <=> Sites.host; placeholder-text: "media.lan"; horizontal-stretch: 3; }
                             Text { text: "Port"; color: Theme.muted; font-size: 13px; vertical-alignment: center; }
-                            LineEdit { text <=> Sites.port; width: 80px; }
+                            LineEdit { text <=> Sites.port; width: 80px; placeholder-text: Sites.protocol == 0 ? "22" : "21"; }
                         }
                         Field { label: "User"; LineEdit { text <=> Sites.user; } }
                         Field {

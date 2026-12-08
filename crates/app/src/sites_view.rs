@@ -426,11 +426,15 @@ impl App {
             2 => Protocol::Ftp,
             _ => Protocol::Sftp,
         };
-        let port: u16 = s
-            .get_port()
-            .trim()
-            .parse()
-            .map_err(|_| "The port must be a number.".to_string())?;
+        // The port is optional: empty means the protocol's standard port.
+        let port_text = s.get_port().trim().to_string();
+        let port: u16 = if port_text.is_empty() {
+            protocol.default_port()
+        } else {
+            port_text
+                .parse()
+                .map_err(|_| "The port must be a number (or leave it empty).".to_string())?
+        };
         let auth = match (protocol, s.get_auth()) {
             (Protocol::Sftp, 1) => {
                 let p = s.get_key_path().trim().to_string();

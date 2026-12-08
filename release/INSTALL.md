@@ -37,13 +37,13 @@ Copy the one you need to the other computer (or clone the repository there). To 
 **Fedora**
 
 ```bash
-sudo dnf install ./ferry-0.2.0-1.x86_64.rpm
+sudo dnf install ./ferry-0.3.0-1.x86_64.rpm
 ```
 
 **Pop!_OS / Ubuntu**
 
 ```bash
-sudo apt install ./ferry_0.2.0-1_amd64.deb
+sudo apt install ./ferry_0.3.0-1_amd64.deb
 ```
 
 Keep the `./`: it tells the package manager to use the local file, and it fetches any libraries
@@ -56,13 +56,13 @@ Install the newer package the same way. It replaces the old version in place:
 **Fedora**
 
 ```bash
-sudo dnf upgrade ./ferry-0.2.0-1.x86_64.rpm
+sudo dnf upgrade ./ferry-0.3.0-1.x86_64.rpm
 ```
 
 **Pop!_OS / Ubuntu**
 
 ```bash
-sudo apt install ./ferry_0.2.0-1_amd64.deb
+sudo apt install ./ferry_0.3.0-1_amd64.deb
 ```
 
 Close Ferry before you upgrade, then start it again. If downloads were running, they resume from
@@ -83,13 +83,13 @@ touch them:
 same version (say, a rebuild with a fix but no version change), use:
 
 ```bash
-sudo dnf reinstall ./ferry-0.2.0-1.x86_64.rpm      # Fedora
-sudo apt install --reinstall ./ferry_0.2.0-1_amd64.deb   # Pop!_OS / Ubuntu
+sudo dnf reinstall ./ferry-0.3.0-1.x86_64.rpm      # Fedora
+sudo apt install --reinstall ./ferry_0.3.0-1_amd64.deb   # Pop!_OS / Ubuntu
 ```
 
 ### Making a new version (for whoever builds it)
 
-1. Raise `version` under `[workspace.package]` in the root `Cargo.toml` (for example `0.2.0` → `0.3.0`).
+1. Raise `version` under `[workspace.package]` in the root `Cargo.toml` (for example `0.3.0` → `0.4.0`).
 2. Run `./scripts/package.sh`. The new packages replace the old ones in this folder.
 3. Commit the `release/` folder (packages and `SHA256SUMS`) with the version bump.
 

@@ -522,6 +522,7 @@ automatic retry, and folder expansion through the guarded session.
 pub struct LocalDrive {
     pub label: String,        // "Fedora", "Storage": the mount's last path part, "/" → the OS name
     pub mount: PathBuf,       // "/", "/mnt/storage"
+    pub mounts: Vec<PathBuf>, // every mount of the device, e.g. ["/", "/home"]
     pub device: String,       // "nvme0n1p3", "sda1"
     pub fs: String,           // "btrfs", "ext4"
     pub kind: DriveKind,      // Ssd | Hdd | Removable | Unknown
@@ -542,8 +543,10 @@ pub fn local_drives() -> Vec<LocalDrive>;
 ```rust
 pub struct Breakdown { pub video: u64, pub images: u64, pub docs: u64, pub other: u64, pub scanned_at: SystemTime }
 
-/// Walks the drive on a blocking thread and sends partial results every second.
-pub fn scan_breakdown(mount: PathBuf, tx: mpsc::UnboundedSender<(PathBuf, Breakdown, bool /* finished */)>);
+/// Walks every mount of the drive (btrfs subvolumes such as Fedora's /home have their own
+/// device id, so a same-filesystem walk of / alone would miss them) on a low-priority thread,
+/// sending partial results every second.
+pub fn scan_breakdown(drive: &LocalDrive, tx: mpsc::UnboundedSender<(PathBuf, Breakdown, bool /* finished */)>);
 ```
 
 - `walkdir` with `same_file_system(true)`. Skip `/proc`, `/sys`, `/dev`, `/run`, and anything you can't read (silently).

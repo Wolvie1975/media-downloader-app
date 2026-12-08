@@ -3,6 +3,7 @@
 //! Ferry only ever reads from a server. Nothing in this crate can write to one.
 
 pub mod config;
+pub mod drives;
 pub mod error;
 mod ftp;
 pub mod guard;

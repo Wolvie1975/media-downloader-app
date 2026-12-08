@@ -28,6 +28,8 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws-
 tokio-util = { version = "0.7.20", features = ["rt"] }
 toml = "1.2.3"
 tracing = "0.1.44"
+tracing-appender = "0.2.5"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "ansi"] }
 walkdir = "3.0.0"
 
 [dev-dependencies]

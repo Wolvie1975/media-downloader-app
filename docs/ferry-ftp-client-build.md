@@ -790,7 +790,7 @@ messages.
 
 ### 11.1 Log file (`crates/core/src/logging.rs`)
 
-- `tracing-subscriber` with two layers: stderr (human) and a file layer via `tracing-appender` (daily rolling, non-blocking) in `~/.local/state/ferry/logs/ferry.log.YYYY-MM-DD` (`directories::ProjectDirs::state_dir`, falling back to `data_local_dir`). Keep 7 days; delete older files at startup.
+- `tracing-subscriber` with two layers: stderr (human) and a file layer via `tracing-appender` (daily rolling, non-blocking) in `~/.local/state/ferry/logs/ferry.YYYY-MM-DD.log` (tracing-appender's naming; dates are UTC) (`directories::ProjectDirs::state_dir`, falling back to `data_local_dir`). Keep 7 days; delete older files at startup.
 - File format: one line per event, `2026-12-08T14:02:11.123Z  WARN ferry_core::transfer: message  key=value…` so it's readable in a text editor and parseable by the reader.
 - `FERRY_LOG` sets the level for both layers (default `info`). Passwords and passphrases are never logged: secrets are wrapped in a `Redacted<String>` type whose `Debug`/`Display` print `***`.
 - Every `Event::Failed` is logged at `error` with the job id, site, remote path and the full error chain.
@@ -800,7 +800,7 @@ messages.
 - Reads the current day's file and tails it (poll every 500 ms on the tokio side; push new lines through `bridge.rs`). A day picker lists the retained files.
 - Level filter: **Errors**, **Warnings**, **Info**, **All** (default Warnings and up). Search field filters by substring, case-insensitive.
 - Rows: time (mono, muted), level badge (`danger` / amber / `info`), target, message. Virtualized `ListView`; keep at most the last 20,000 lines in the model.
-- **Copy** (selected rows, or all visible) and **Open log folder** (`xdg-open`, via the `open` crate) buttons.
+- **Copy** (all visible lines; `arboard`, since Slint has no public clipboard API) and **Open log folder** (`xdg-open`) buttons.
 - A failed row in the Failed tab has **Show in log**, which opens the Log tab filtered to that job id.
 
 ### Tests

@@ -26,13 +26,8 @@ slint::include_modules!();
 pub const APP_ID: &str = "io.github.wolvie1975.Ferry";
 
 fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("FERRY_LOG")
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .with_writer(std::io::stderr)
-        .init();
+    let _log = ferry_core::logging::init();
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "Ferry starting");
 
     // Tokio on its own threads; Slint on the main thread.
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -113,6 +108,7 @@ fn main() -> anyhow::Result<()> {
         hostkeys,
         browse: Arc::new(tokio::sync::Mutex::new(None)),
         workers,
+        log: RefCell::new(Default::default()),
     });
     bridge::set_app(app.clone());
 

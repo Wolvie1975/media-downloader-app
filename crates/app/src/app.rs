@@ -134,6 +134,7 @@ pub struct App {
     /// The browsing connection. Transfer workers have their own.
     pub browse: Arc<tokio::sync::Mutex<Option<Session>>>,
     pub workers: usize,
+    pub log: RefCell<crate::log_view::LogState>,
 }
 
 fn model<T: Clone + 'static>() -> Rc<VecModel<T>> {

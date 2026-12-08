@@ -9,6 +9,7 @@ mod ftp;
 pub mod guard;
 pub mod hostkeys;
 pub mod local_names;
+pub mod logging;
 pub mod remote;
 pub mod secrets;
 pub mod session;

@@ -75,14 +75,6 @@ pub fn date_time(t: Option<SystemTime>) -> String {
     }
 }
 
-/// "HH:MM:SS" time of day for the log.
-#[allow(dead_code)] // used by the log reader
-pub fn clock(t: SystemTime) -> String {
-    local(t)
-        .map(|z| format!("{:02}:{:02}:{:02}", z.hour(), z.minute(), z.second()))
-        .unwrap_or_default()
-}
-
 /// "2:10", "1:02:03".
 pub fn eta(secs: u64) -> String {
     let (h, m, s) = (secs / 3600, (secs / 60) % 60, secs % 60);

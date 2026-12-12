@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant, SystemTime};
 
 use ferry_core::drives::{Breakdown, LocalDrive, local_drives, scan_breakdown};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use crate::app::{App, LocalEntry};
 use crate::bridge::{rt, spawn, ui};
@@ -41,7 +41,7 @@ pub fn wire(app: &Rc<App>) {
     let a = app.clone();
     l.on_row_clicked(move |i| {
         a.st().local_sel = Some(i as usize);
-        a.render_local_rows();
+        a.render_local_selection();
     });
     let a = app.clone();
     l.on_row_double(move |i| {
@@ -289,6 +289,20 @@ impl App {
             })
             .collect();
         self.m.local_rows.set_vec(rows);
+    }
+
+    /// Update rows' `selected` flags in place so `ListView` items aren't rebuilt on click.
+    pub fn render_local_selection(&self) {
+        let sel = self.state.borrow().local_sel;
+        for i in 0..self.m.local_rows.row_count() {
+            if let Some(mut r) = self.m.local_rows.row_data(i) {
+                let is_sel = sel == Some(i);
+                if r.selected != is_sel {
+                    r.selected = is_sel;
+                    self.m.local_rows.set_row_data(i, r);
+                }
+            }
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # Installing Ferry on Fedora
 
-This guide covers installing, upgrading, and uninstalling Ferry on Fedora using `ferry-0.4.0-1.x86_64.rpm`.
+This guide covers installing, upgrading, and uninstalling Ferry on Fedora using `ferry-0.4.1-1.x86_64.rpm`.
 
 ## What gets installed
 
@@ -19,7 +19,7 @@ Runtime dependencies (`fontconfig`, `libwayland-client`, `libxkbcommon`, `mesa-l
    sha256sum --check --ignore-missing SHA256SUMS
    ```
 
-   Confirm it prints `ferry-0.4.0-1.x86_64.rpm: OK`.
+   Confirm it prints `ferry-0.4.1-1.x86_64.rpm: OK`.
 
 2. **Check glibc version** (this RPM was built on Fedora 45 and requires glibc 2.43 or newer):
 
@@ -34,7 +34,7 @@ Runtime dependencies (`fontconfig`, `libwayland-client`, `libxkbcommon`, `mesa-l
 Run from the directory containing the `.rpm` file (keep the `./` so `dnf` installs the local file):
 
 ```bash
-sudo dnf install ./ferry-0.4.0-1.x86_64.rpm
+sudo dnf install ./ferry-0.4.1-1.x86_64.rpm
 ```
 
 After installation, launch **Ferry** from your application menu or run `ferry` in a terminal.
@@ -49,10 +49,10 @@ Close Ferry before upgrading or reinstalling. If any downloads were in progress,
 sudo dnf upgrade ./ferry-<version>-1.x86_64.rpm
 ```
 
-**Reinstall the same version** (for example, after rebuilding `0.4.0-1` on Fedora):
+**Reinstall the same version** (for example, after rebuilding `0.4.1-1` on Fedora):
 
 ```bash
-sudo dnf reinstall ./ferry-0.4.0-1.x86_64.rpm
+sudo dnf reinstall ./ferry-0.4.1-1.x86_64.rpm
 ```
 
 Your sites, trusted servers, saved passwords, and logs are stored in your home directory and system keyring and are preserved across upgrades:
@@ -88,7 +88,7 @@ sudo dnf install fontconfig-devel libxkbcommon-devel rpm-build
 cargo install cargo-generate-rpm
 cargo build --release -p ferry -p ferry-cli
 cargo generate-rpm -p crates/app
-sudo dnf install ./target/generate-rpm/ferry-0.4.0-1.x86_64.rpm
+sudo dnf install ./target/generate-rpm/ferry-0.4.1-1.x86_64.rpm
 ```
 
 ## Troubleshooting
